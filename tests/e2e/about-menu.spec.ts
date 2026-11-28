@@ -226,13 +226,12 @@ for (const locale of [
       expect(alignment.viewport.width).toBe(width);
       expect(alignment.viewport.height).toBe(844);
       expect(alignment.items).toHaveLength(3);
-      // The compact row is centered and its visible gaps follow the icons and labels.
+      // The compact row is centered and the chevron sits as close to Projects as on desktop.
       const projectsGap = alignment.items[1].label.x - alignment.chevron.right;
       const blogGap = alignment.items[2].label.x - alignment.items[1].label.x - alignment.items[1].label.width;
       expect(Math.abs(alignment.row.centerX - width / 2)).toBeLessThanOrEqual(0.5);
-      expect(projectsGap).toBeGreaterThan(0);
-      expect(blogGap).toBeLessThanOrEqual(32);
-      expect(Math.abs(projectsGap - blogGap)).toBeLessThanOrEqual(1);
+      expect(Math.abs(projectsGap - 24)).toBeLessThanOrEqual(1);
+      expect(Math.abs(blogGap - 28)).toBeLessThanOrEqual(1);
       for (const item of alignment.items) {
         expect(Math.abs(item.group.centerY - alignment.items[0].group.centerY)).toBeLessThanOrEqual(0.5);
         expect(item.group.x).toBeGreaterThanOrEqual(0);
