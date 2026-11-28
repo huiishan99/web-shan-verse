@@ -226,12 +226,13 @@ for (const locale of [
       expect(alignment.viewport.width).toBe(width);
       expect(alignment.viewport.height).toBe(844);
       expect(alignment.items).toHaveLength(3);
-      // The compact row is centered and the chevron sits as close to Projects as on desktop.
+      // The centered row follows the desktop spacing with room for a larger touch target.
       const projectsGap = alignment.items[1].label.x - alignment.chevron.right;
       const blogGap = alignment.items[2].label.x - alignment.items[1].label.x - alignment.items[1].label.width;
       expect(Math.abs(alignment.row.centerX - width / 2)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(alignment.chevron.x - alignment.toggle.x - 9)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(projectsGap - 24)).toBeLessThanOrEqual(1);
-      expect(Math.abs(blogGap - 28)).toBeLessThanOrEqual(1);
+      expect(Math.abs(blogGap - 32)).toBeLessThanOrEqual(1);
       for (const item of alignment.items) {
         expect(Math.abs(item.group.centerY - alignment.items[0].group.centerY)).toBeLessThanOrEqual(0.5);
         expect(item.group.x).toBeGreaterThanOrEqual(0);
@@ -242,7 +243,7 @@ for (const locale of [
       expect(alignment.toggle.width).toBeGreaterThanOrEqual(44);
       expect(alignment.toggle.height).toBeGreaterThanOrEqual(44);
       expect(alignment.items[0].link.right).toBeLessThanOrEqual(alignment.toggle.x);
-      expect(alignment.toggle.right).toBeLessThanOrEqual(alignment.items[1].link.x);
+      expect(alignment.items[1].link.x - alignment.toggle.right).toBeGreaterThanOrEqual(1);
       expect(alignment.items[1].link.right).toBeLessThanOrEqual(alignment.items[2].link.x);
       await nav.toggle.click();
       await expect(nav.panel).toBeVisible();

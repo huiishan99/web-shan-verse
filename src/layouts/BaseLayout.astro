@@ -498,13 +498,12 @@ const defaultAlternateUrl = new URL(
     
     .nav-links {
       align-items: center;
-      gap: 1.75rem;
       margin-left: 0;
     }
 
     .nav-about {
-      /* Offset the empty right edge of the 44px chevron target. */
-      margin-inline-end: -1.5rem;
+      /* Use the flex gap for the chevron's touch target with 1px before Projects. */
+      margin-inline-end: calc(1px - var(--space-lg));
     }
 
     .nav-links > li {
