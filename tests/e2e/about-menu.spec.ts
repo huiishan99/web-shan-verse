@@ -226,12 +226,13 @@ for (const locale of [
       expect(alignment.viewport.width).toBe(width);
       expect(alignment.viewport.height).toBe(844);
       expect(alignment.items).toHaveLength(3);
-      // The centered row follows the desktop spacing with room for a larger touch target.
+      // About and its chevron use the desktop spacing within the mobile touch layout.
+      const aboutGap = alignment.chevron.x - alignment.items[0].label.x - alignment.items[0].label.width;
       const projectsGap = alignment.items[1].label.x - alignment.chevron.right;
       const blogGap = alignment.items[2].label.x - alignment.items[1].label.x - alignment.items[1].label.width;
       expect(Math.abs(alignment.row.centerX - width / 2)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(alignment.chevron.x - alignment.toggle.x - 9)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(projectsGap - 24)).toBeLessThanOrEqual(1);
+      expect(Math.abs(aboutGap - 4)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(projectsGap - 29)).toBeLessThanOrEqual(1);
       expect(Math.abs(blogGap - 32)).toBeLessThanOrEqual(1);
       for (const item of alignment.items) {
         expect(Math.abs(item.group.centerY - alignment.items[0].group.centerY)).toBeLessThanOrEqual(0.5);
