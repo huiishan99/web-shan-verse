@@ -58,10 +58,11 @@ const activePath = normalizePath(currentPath);
   .site-about-toggle {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 28px;
     min-height: 32px;
     padding: var(--space-xs) 0;
+    padding-inline-start: 0.25rem;
     color: var(--color-text-secondary);
     font-family: var(--secondary-font);
     font-size: 1rem;
@@ -125,7 +126,7 @@ const activePath = normalizePath(currentPath);
   :global(html[lang='ja']) .site-about-toggle { font-size: 0.9rem; }
   @media (max-width: 768px) {
     .site-about { position: static; }
-    .site-about-toggle { min-width: 44px; min-height: 44px; padding: 0.15rem 0.02rem 0.22rem; font-size: 0.94rem; line-height: 1; letter-spacing: 0.035em; }
+    .site-about-toggle { min-width: 44px; min-height: 44px; padding: 0.15rem 0.02rem 0.22rem; padding-inline-start: 0.5rem; font-size: 0.94rem; line-height: 1; letter-spacing: 0.035em; }
     /* The mobile .nav owns positioning, keeping the panel inside narrow screens. */
     .site-about-panel { top: calc(100% + 0.5rem); left: 50%; right: auto; transform: translateX(-50%); }
     :global(html[lang='zh']) .site-about-toggle { font-size: 0.92rem; letter-spacing: 0.04em; }

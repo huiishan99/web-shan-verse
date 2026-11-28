@@ -340,7 +340,7 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
                   </span>
                   <span class="activity-log-main">
                     <time datetime={signal.datetime}>{signal.displayDate}</time>
-                    <strong>{signal.title}</strong>
+                    <strong class:list={{ 'activity-log-preview': signal.type === 'blog' }}>{signal.title}</strong>
                   </span>
                 </a>
               </li>
@@ -1084,6 +1084,14 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
     font-weight: 500;
     line-height: 1.35;
     transition: color 0.2s ease;
+  }
+
+  .activity-log-preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   
   .coming-soon {
