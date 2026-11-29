@@ -302,25 +302,20 @@ test('about resume renders organization logos and keeps them aligned', async ({ 
   await page.setViewportSize({ width: 411, height: 863 });
 
   const mobileEducationEntry = education.locator('.timeline-entry').nth(1);
-  const mobileEducationMarkBox = await mobileEducationEntry.locator('.institution-mark').boundingBox();
-  const mobileEducationHeaderBox = await mobileEducationEntry.locator('.timeline-header').boundingBox();
-  const mobileEducationTitleBox = await mobileEducationEntry.locator('.timeline-header h3').boundingBox();
-  const mobileEducationLocationBox = await mobileEducationEntry.locator('.timeline-location').boundingBox();
-  const mobileEducationRoleBox = await mobileEducationEntry.locator('.timeline-role').boundingBox();
-  expect(mobileEducationMarkBox).not.toBeNull();
-  expect(mobileEducationHeaderBox).not.toBeNull();
-  expect(mobileEducationTitleBox).not.toBeNull();
-  expect(mobileEducationLocationBox).not.toBeNull();
-  expect(mobileEducationRoleBox).not.toBeNull();
-  expect(
-    Math.abs(
-      mobileEducationMarkBox!.y + mobileEducationMarkBox!.height / 2 -
-        (mobileEducationHeaderBox!.y + mobileEducationHeaderBox!.height / 2)
-    )
-  ).toBeLessThanOrEqual(1);
-  expect(mobileEducationLocationBox!.x).toBe(mobileEducationTitleBox!.x);
-  expect(mobileEducationLocationBox!.y).toBeGreaterThan(mobileEducationTitleBox!.y);
-  expect(mobileEducationRoleBox!.x).toBeLessThan(mobileEducationHeaderBox!.x);
+  // The section jump can still be scrolling. Compare positions from the same frame.
+  const [mark, header, title, location, role] = await mobileEducationEntry.evaluate((entry) =>
+    ['.institution-mark', '.timeline-header', '.timeline-header h3', '.timeline-location', '.timeline-role']
+      .map((selector) => {
+        const element = entry.querySelector(selector);
+        if (!element?.checkVisibility({ visibilityProperty: true })) throw new Error(`Missing visible ${selector}`);
+        const { x, y, height } = element.getBoundingClientRect();
+        return { x, y, height };
+      })
+  );
+  expect(Math.abs(mark.y + mark.height / 2 - (header.y + header.height / 2))).toBeLessThanOrEqual(1);
+  expect(location.x).toBe(title.x);
+  expect(location.y).toBeGreaterThan(title.y);
+  expect(role.x).toBeLessThan(header.x);
 
   for (const entry of [teachingAssistantEntry, cocoEntry]) {
     const mobileExperienceHeaderBox = await entry.locator('.timeline-header').boundingBox();

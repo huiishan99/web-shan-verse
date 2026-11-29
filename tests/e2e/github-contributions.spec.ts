@@ -217,21 +217,19 @@ for (const failure of ['http-503', 'invalid-200']) {
 }
 
 test('a pending snapshot stops loading at three seconds without inventing zeroes', async ({ page }) => {
+  // Freeze the browser before navigation so starting the request and observing it
+  // from Playwright happen at the same instant, regardless of runner load.
+  await page.clock.pauseAt(new Date(`${todayInTokyo()}T04:00:00.000Z`));
   let heldRequest: Route | undefined;
-  let requestedAt = 0;
-  await page.route(SNAPSHOT_PATTERN, async (route) => { heldRequest = route; requestedAt = await page.evaluate(() => Date.now()); });
+  await page.route(SNAPSHOT_PATTERN, (route) => { heldRequest = route; });
   try {
-    await visitHome(page);
-    await expect.poll(() => requestedAt).toBeGreaterThan(0);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => Boolean(heldRequest)).toBe(true);
     const activity = page.locator('[data-github-activity]');
-    await expect(activity).toHaveClass(/is-loading/);
-    await pauseAfterLoad(page);
-    const remaining = requestedAt + 2_900 - await page.evaluate(() => Date.now());
-    expect(remaining).toBeGreaterThan(0);
-    await page.clock.fastForward(remaining);
+    await page.clock.fastForward(2_999);
     await expect(activity).toHaveClass(/is-loading/);
     await expect(activity).toHaveAttribute('aria-busy', 'true');
-    await page.clock.fastForward(200);
+    await page.clock.fastForward(1);
     await expectUnavailable(page);
   } finally {
     if (heldRequest) await heldRequest.abort().catch(() => {});
