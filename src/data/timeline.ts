@@ -27,16 +27,16 @@ export const timelineData: TimelineYear[] = [
         month: { en: "November", zh: "十一月", ja: "11月" },
         date: "2026-11-27",
         title: {
-          en: "ETLTC 2027 Conditional Paper Acceptance",
-          zh: "ETLTC 2027 论文有条件接收",
-          ja: "ETLTC 2027 論文の条件付き採択"
+          en: "ETLTC 2027 Paper Acceptance",
+          zh: "ETLTC 2027 论文接收",
+          ja: "ETLTC 2027 論文採択"
         },
         weight: "major",
         category: "research",
         description: {
-          en: "Received conditional acceptance to present “Evaluating the Reliability of Java-to-Python Transfer Explanation in LLM-Based Code Repair” at ETLTC 2027.",
-          zh: "论文《Evaluating the Reliability of Java-to-Python Transfer Explanation in LLM-Based Code Repair》获 ETLTC 2027 有条件接收，拟在会上报告。",
-          ja: "論文「Evaluating the Reliability of Java-to-Python Transfer Explanation in LLM-Based Code Repair」が ETLTC 2027 での発表に向けて条件付きで採択されました。"
+          en: "Received the acceptance notification for a paper at ETLTC 2027.",
+          zh: "收到 ETLTC 2027 论文接收通知。",
+          ja: "ETLTC 2027 の論文採択通知を受け取りました。"
         }
       },
       {
