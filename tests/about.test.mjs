@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { awards, education, experience } from '../src/data/about.ts';
+import { awards, education, experience, partTimeExperience } from '../src/data/about.ts';
 
 const locales = ['en', 'zh', 'ja'];
 
@@ -23,7 +23,7 @@ test('resume institution names are localized while ABK College stays in English'
     assertFullyLocalized(item.period, 'education.period');
   });
 
-  experience.forEach((item) => {
+  [...experience, ...partTimeExperience].forEach((item) => {
     assertFullyLocalized(item.company, 'experience.company');
     assert.match(item.website, /^https:\/\//, 'experience.website should use HTTPS');
   });

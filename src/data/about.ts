@@ -75,6 +75,8 @@ export interface EducationItem {
   logo?: string;            // 可选：学校 logo 路径
 }
 
+const nwpuLogo = "/images/logo-nwpu.png";
+
 export const education: EducationItem[] = [
   {
     school: { en: "University of Aizu", zh: "会津大学", ja: "会津大学" },
@@ -115,9 +117,9 @@ export const education: EducationItem[] = [
     website: "https://en.nwpu.edu.cn/",
     location: { en: "Xi'an, China", zh: "中国西安", ja: "中国・西安" },
     description:{
-      en: "Completed a Bachelor’s degree under the School of Computer Science with a thesis grade of 88/100. Undergraduate thesis focused on the simulation and control of formation flight UAV systems. Actively involved in student activities as a member of the Student Organizations Council and the university’s Chinese Debate Team.",
-      zh: "在计算机学院完成学士学位，毕业论文成绩为 88/100。本科论文重点研究编队飞行 UAV 系统的仿真与控制。作为学生社团联合会成员和大学中文辩论队成员，积极参与学生活动。",
-      ja: "コンピュータサイエンス学院で学士号を取得し、卒業論文の成績は 88/100 でした。学部論文は、編隊飛行 UAV システムのシミュレーションと制御に焦点を当てました。学生団体連合会と大学の中国語ディベートチームのメンバーとして、学生活動に積極的に参加しました。"
+      en: "Completed a Bachelor’s degree under the School of Computer Science with a thesis grade of 88/100. Undergraduate thesis focused on the simulation and control of formation flight UAV systems.",
+      zh: "在计算机学院完成学士学位，毕业论文成绩为 88/100。本科论文重点研究编队飞行 UAV 系统的仿真与控制。",
+      ja: "コンピュータサイエンス学院で学士号を取得し、卒業論文の成績は 88/100 でした。学部論文は、編隊飛行 UAV システムのシミュレーションと制御に焦点を当てました。"
     },
     degree: {
       en: "Bachelor of Engineering - Electronic Commerce",
@@ -125,7 +127,7 @@ export const education: EducationItem[] = [
       ja: "工学学士 - 電子商取引"
     },
     period: { en: "Sep 2018 - Jun 2022", zh: "2018年9月 - 2022年6月", ja: "2018年9月 - 2022年6月" },
-    logo: "/images/logo-nwpu.png"
+    logo: nwpuLogo
   }
 ];
 
@@ -142,6 +144,21 @@ export interface ExperienceItem {
 }
 
 export const experience: ExperienceItem[] = [
+  {
+    company: { en: "Callandor Group", zh: "Callandor Group", ja: "Callandor Group" },
+    website: "https://callandorgroup.com/",
+    role: { en: "Lead Product Engineer", zh: "产品工程负责人", ja: "リードプロダクトエンジニア" },
+    period: { en: "Nov 2026 – Present", zh: "2026年11月 – 至今", ja: "2026年11月 – 現在" },
+    logo: "/images/logo-callandor.webp",
+    // The Callandor team page describes the executives' backgrounds. Logseq's
+    // 2022 seed announcement confirms An Vu's founding role and the $4.1M round.
+    // TMW Radio's April 2025 interview describes Cardente as a Barça scouting collaborator.
+    description: {
+      en: "Lead product engineering for a sports IP registry and AI licensing platform. Collaborate with CTO An Vu (former NASA/JPL engineer and co-founder of Logseq, which raised $4.1M in seed funding), CEO Michael Fisk (former MGM and Sony Pictures executive), and CMO Guglielmo Cardente (worked with FC Barcelona’s scouting department).",
+      zh: "负责体育数字权益登记与 AI 授权平台的产品工程。与 CTO An Vu（前 NASA/JPL 工程师、获 410 万美元种子融资的 Logseq 联合创始人）、CEO Michael Fisk（前米高梅及索尼影业营销高管）和 CMO Guglielmo Cardente（曾与巴塞罗那足球俱乐部球探部门合作）协作。",
+      ja: "スポーツのデジタル権利登録とAI利用許諾のプラットフォーム開発を主導。CTOのAn Vu（元NASA/JPLエンジニア、410万米ドルのシード資金を調達したLogseqの共同創業者）、CEOのMichael Fisk（MGMとソニー・ピクチャーズの元マーケティング幹部）、CMOのGuglielmo Cardente（FCバルセロナのスカウト部門との協力経験）と協業。"
+    }
+  },
   {
     company: { en: "ALPS ALPINE", zh: "阿尔卑斯阿尔派", ja: "アルプスアルパイン" },
     website: "https://www.alpsalpine.com/e/",
@@ -169,7 +186,7 @@ export const experience: ExperienceItem[] = [
   {
     company: { en: "University of Aizu", zh: "会津大学", ja: "会津大学" },
     website: "https://u-aizu.ac.jp/en/",
-    role: { en: "Part Time - Teaching Assistant", zh: "兼职 - 助教", ja: "アルバイト - ティーチングアシスタント" },
+    role: { en: "Teaching Assistant", zh: "助教", ja: "ティーチングアシスタント" },
     period: { en: "Oct 2024 – Sep 2025", zh: "2024年10月 – 2025年9月", ja: "2024年10月 – 2025年9月" },
     logo: "/images/logo-uoa.png",
     description: {
@@ -189,11 +206,14 @@ export const experience: ExperienceItem[] = [
       zh: "从事技术营销运营工作。以九阳搅拌机产品为案例，进行了目标用户分析和电子商务营销规划，重点关注数据驱动的广告策略。",
       ja: "テクニカルマーケティングオペレーションに取り組みました。Joyoung のブレンダー製品をケーススタディとして使用し、データ駆動型の広告戦略に焦点を当てて、ターゲットユーザー分析と e コマースマーケティング計画を行いました。"
     }
-  },
+  }
+];
+
+export const partTimeExperience: ExperienceItem[] = [
   {
     company: { en: "Hamazushi", zh: "滨寿司", ja: "はま寿司" },
     website: "https://www.hamazushi.com/",
-    role: { en: "Part Time - Kitchen Staff", zh: "兼职 - 厨房员工", ja: "アルバイト - キッチンスタッフ" },
+    role: { en: "Kitchen Staff", zh: "厨房员工", ja: "キッチンスタッフ" },
     period: { en: "Mar 2023 – Feb 2024", zh: "2023年3月 – 2024年2月", ja: "2023年3月 – 2024年2月" },
     logo: "/images/logo-hamazushi.png",
     description: {
@@ -205,7 +225,7 @@ export const experience: ExperienceItem[] = [
   {
     company: { en: "CoCo Ichibanya Curry House", zh: "CoCo壹番屋", ja: "カレーハウスCoCo壱番屋" },
     website: "https://www.ichibanya.co.jp/?lang=en",
-    role: { en: "Part Time - Food Server", zh: "兼职 - 餐厅服务", ja: "アルバイト - ホールスタッフ" },
+    role: { en: "Food Server", zh: "餐厅服务", ja: "ホールスタッフ" },
     period: { en: "Dec 2022 – Jan 2024", zh: "2022年12月 – 2024年1月", ja: "2022年12月 – 2024年1月" },
     logo: "/images/logo-coco-ichibanya.png",
     description: {
@@ -216,6 +236,69 @@ export const experience: ExperienceItem[] = [
   }
 ];
 
+
+// ============================================
+// 团队协作
+// ============================================
+const nwpuTeamPeriod = { en: "Oct 2018 – Jun 2022", zh: "2018年10月 – 2022年6月", ja: "2018年10月 – 2022年6月" };
+
+export const teams: {
+  name: LocalizedString;
+  role: LocalizedString;
+  period: LocalizedString;
+  description?: LocalizedString;
+  logo?: string;
+  website?: string;
+}[] = [
+  {
+    name: { en: "Mica Games", zh: "云母工艺游戏", ja: "Mica Games" },
+    role: { en: "Game Development Engineer", zh: "开发工程师", ja: "ゲーム開発エンジニア" },
+    period: { en: "Mar 2025 – Present", zh: "2025年3月 – 至今", ja: "2025年3月 – 現在" },
+    website: "https://github.com/MicaGames",
+    logo: "/images/logo-mica-games.webp",
+    description: {
+      en: "Develop games alongside designers, artists, and modelers on a 10-person team. Current projects include a ball-balancing game and board and card games.",
+      zh: "在 10 人团队中与游戏策划、美术和建模成员协作。团队目前在制作平衡球和棋牌游戏等项目。",
+      ja: "ゲームプランナー、アーティスト、モデラーなどと、10人のチームで開発しています。現在はボールバランスゲームやボードゲーム・カードゲームなどを制作しています。"
+    }
+  },
+  {
+    name: { en: "University Chinese-Language Debate Team", zh: "校中文辩论队", ja: "大学の中国語ディベートチーム" },
+    role: {
+      en: "University Representative Team Member · Northwestern Polytechnical University",
+      zh: "校代表队成员 · 西北工业大学",
+      ja: "大学代表チームのメンバー · 西北工業大学"
+    },
+    // Team result from the university's finals report: https://qm.nwpu.edu.cn/info/1025/5005.htm
+    description: {
+      en: "The university team won the Xi’an Division League Cup of the Chinese-Language Debate World Cup in November 2021.",
+      zh: "校队于 2021 年 11 月获得华语辩论世界杯西安赛区联赛杯冠军。",
+      ja: "大学代表チームは2021年11月に、華語ディベートワールドカップ西安地区リーグ杯で優勝しました。"
+    },
+    period: nwpuTeamPeriod,
+    logo: nwpuLogo
+  },
+  {
+    name: { en: "Chinese-Language Debate Club", zh: "中文辩论社", ja: "中国語ディベートサークル" },
+    role: {
+      en: "Club Member · Northwestern Polytechnical University",
+      zh: "社员 · 西北工业大学",
+      ja: "サークルメンバー · 西北工業大学"
+    },
+    period: nwpuTeamPeriod,
+    logo: nwpuLogo
+  },
+  {
+    name: { en: "Student Organizations Council", zh: "学生社团联合会", ja: "学生団体連合会" },
+    role: {
+      en: "Member · Northwestern Polytechnical University",
+      zh: "成员 · 西北工业大学",
+      ja: "メンバー · 西北工業大学"
+    },
+    period: nwpuTeamPeriod,
+    logo: nwpuLogo
+  }
+];
 
 // ============================================
 // 奖状

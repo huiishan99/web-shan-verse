@@ -9,6 +9,8 @@ import {
   profile,
   education,
   experience,
+  partTimeExperience,
+  teams,
   awards,
   skills,
   languages,
@@ -21,11 +23,41 @@ interface Props {
   lang?: Locale;
 }
 
+interface TimelineEntry {
+  name: LocalizedString;
+  role: LocalizedString;
+  location?: LocalizedString;
+  description?: LocalizedString;
+  website?: string;
+  period?: LocalizedString;
+  logo?: string;
+}
+
 const { lang = defaultLocale } = Astro.props;
 const t = useTranslations(lang);
+const timelineSections: { id: string; label: string; icon: string; entries: TimelineEntry[] }[] = [
+  {
+    id: 'experience',
+    label: t.about.experience,
+    icon: 'briefcase',
+    entries: experience.map(({ company, ...entry }) => ({ name: company, ...entry })),
+  },
+  {
+    id: 'education',
+    label: t.about.education,
+    icon: 'graduation',
+    entries: education.map(({ school, degree, ...entry }) => ({ name: school, role: degree, ...entry })),
+  },
+  { id: 'teams', label: t.about.teams, icon: 'user', entries: teams },
+  {
+    id: 'part-time-experience',
+    label: t.about.partTimeExperience,
+    icon: 'clock',
+    entries: partTimeExperience.map(({ company, ...entry }) => ({ name: company, ...entry })),
+  },
+];
 const pageSections = [
-  { id: 'education', label: t.about.education },
-  { id: 'experience', label: t.about.experience },
+  ...timelineSections.map(({ id, label }) => ({ id, label })),
   { id: 'awards', label: t.about.awards },
   { id: 'skills', label: t.about.skills },
   { id: 'languages', label: t.about.languages },
@@ -71,18 +103,15 @@ function getInstitutionMonogram(name: LocalizedString) {
           ))}
         </div>
         
-        <!-- Education -->
-        <div class="section">
-          <h2 id="education" tabindex="-1">
-            <Icon name="graduation" size={22} />
-            {t.about.education}
-          </h2>
-          
-          <div class="timeline-list" data-resume-section="education">
-            {education.map((item) => {
-              const schoolName = localizeString(item.school, lang);
+        {timelineSections.map(({ id, label, icon, entries }) => (
+          <section class="section" aria-labelledby={id}>
+            <h2 id={id} tabindex="-1">
+              <Icon name={icon} size={22} />
+              {label}
+            </h2>
 
-              return (
+            <div class="timeline-list" data-resume-section={id}>
+              {entries.map((item) => (
                 <div class="timeline-item">
                   <div class="timeline-marker"></div>
                   <div class="timeline-content card">
@@ -94,89 +123,42 @@ function getInstitutionMonogram(name: LocalizedString) {
                         {item.logo ? (
                           <img src={item.logo} alt="" loading="lazy" decoding="async" />
                         ) : (
-                          <span>{getInstitutionMonogram(item.school)}</span>
+                          <span>{getInstitutionMonogram(item.name)}</span>
                         )}
                       </span>
                       <div class="timeline-entry-body">
                         <div class="timeline-header">
                           <h3>
-                            <a
-                              href={item.website}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              class="timeline-organization-link"
-                            >
-                              {schoolName}
-                            </a>
+                            {item.website ? (
+                              <a
+                                href={item.website}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="timeline-organization-link"
+                              >
+                                {localizeString(item.name, lang)}
+                              </a>
+                            ) : localizeString(item.name, lang)}
                           </h3>
-                          <span class="timeline-location">{localizeString(item.location, lang)}</span>
-                        </div>
-                        <p class="timeline-role">{localizeString(item.degree, lang)}</p>
-                      </div>
-                      {item.description && (
-                        <p class="timeline-desc timeline-entry-wide">{localizeString(item.description, lang)}</p>
-                      )}
-                      <p class="timeline-date timeline-entry-wide">{localizeString(item.period, lang)}</p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        
-        <!-- Experience -->
-        <div class="section">
-          <h2 id="experience" tabindex="-1">
-            <Icon name="briefcase" size={22} />
-            {t.about.experience}
-          </h2>
-          
-          <div class="timeline-list" data-resume-section="experience">
-            {experience.map((item) => {
-              const companyName = localizeString(item.company, lang);
-
-              return (
-                <div class="timeline-item">
-                  <div class="timeline-marker"></div>
-                  <div class="timeline-content card">
-                    <div class="timeline-entry">
-                      <span
-                        class:list={['institution-mark', { 'institution-mark--fallback': !item.logo }]}
-                        aria-hidden="true"
-                      >
-                        {item.logo ? (
-                          <img src={item.logo} alt="" loading="lazy" decoding="async" />
-                        ) : (
-                          <span>{getInstitutionMonogram(item.company)}</span>
-                        )}
-                      </span>
-                      <div class="timeline-entry-body">
-                        <div class="timeline-header">
-                          <h3>
-                            <a
-                              href={item.website}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              class="timeline-organization-link"
-                            >
-                              {companyName}
-                            </a>
-                          </h3>
+                          {item.location && (
+                            <span class="timeline-location">{localizeString(item.location, lang)}</span>
+                          )}
                         </div>
                         <p class="timeline-role">{localizeString(item.role, lang)}</p>
                       </div>
                       {item.description && (
                         <p class="timeline-desc timeline-entry-wide">{localizeString(item.description, lang)}</p>
                       )}
-                      <p class="timeline-date timeline-entry-wide">{localizeString(item.period, lang)}</p>
+                      {item.period && (
+                        <p class="timeline-date timeline-entry-wide">{localizeString(item.period, lang)}</p>
+                      )}
                     </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              ))}
+            </div>
+          </section>
+        ))}
 
         <!-- Awards -->
         <div class="section">

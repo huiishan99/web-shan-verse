@@ -211,6 +211,19 @@ test('about resume renders organization logos and keeps them aligned', async ({ 
 
   const education = page.locator('[data-resume-section="education"]');
   const experience = page.locator('[data-resume-section="experience"]');
+  const partTimeExperience = page.locator('[data-resume-section="part-time-experience"]');
+  const sectionOrder = [
+    'experience', 'education', 'teams', 'part-time-experience',
+    'awards', 'skills', 'languages', 'beyond-code',
+  ];
+  const desktopToc = page.locator('[data-about-navigation] .about-toc-desktop');
+  const partTimeHeading = page.getByRole('heading', { name: '兼职经历', exact: true });
+
+  expect(await page.locator('.about-main h2[id]').evaluateAll((headings) => headings.map((heading) => heading.id)))
+    .toEqual(sectionOrder);
+  expect(await desktopToc.locator('[data-about-jump]').evaluateAll((links) => links.map((link) => link.getAttribute('href'))))
+    .toEqual(sectionOrder.map((id) => `#${id}`));
+  await expect(partTimeHeading).toHaveAttribute('id', 'part-time-experience');
 
   await expect(education.locator('.institution-mark')).toHaveCount(3);
   await expect(education.locator('.institution-mark img')).toHaveCount(3);
@@ -233,21 +246,43 @@ test('about resume renders organization logos and keeps them aligned', async ({ 
   expect(abkLogoBox!.x + abkLogoBox!.width / 2).toBe(abkMarkBox!.x + abkMarkBox!.width / 2);
   expect(abkLogoBox!.y + abkLogoBox!.height / 2).toBe(abkMarkBox!.y + abkMarkBox!.height / 2);
 
-  await expect(experience.locator('.institution-mark')).toHaveCount(6);
-  await expect(experience.locator('.institution-mark img')).toHaveCount(6);
-  await expect(experience.locator('.timeline-organization-link')).toHaveCount(6);
-  await expect(experience.locator('.institution-mark img').nth(4)).toHaveAttribute('src', '/images/logo-hamazushi.png');
-  await expect(experience.locator('.institution-mark img').nth(5)).toHaveAttribute('src', '/images/logo-coco-ichibanya.png');
+  await expect(experience.locator('.institution-mark')).toHaveCount(5);
+  await expect(experience.locator('.institution-mark img')).toHaveCount(5);
+  await expect(experience.locator('.timeline-organization-link')).toHaveText([
+    'Callandor Group', '阿尔卑斯阿尔派', '阿尔卑斯阿尔派', '会津大学', '阿里巴巴 GDT 网络',
+  ]);
+  const callandorLink = experience.getByRole('link', { name: 'Callandor Group', exact: true });
+  const callandorEntry = experience.locator('.timeline-entry').filter({
+    has: page.getByRole('link', { name: 'Callandor Group', exact: true }),
+  });
+  await expect(callandorLink).toHaveAttribute('href', 'https://callandorgroup.com/');
+  await expect(callandorEntry.locator('.institution-mark img')).toHaveAttribute('src', '/images/logo-callandor.webp');
+  await expect(callandorEntry.locator('.timeline-date')).toHaveText('2026年11月 – 至今');
+  await expect(partTimeExperience.locator('.institution-mark')).toHaveCount(2);
+  await expect(partTimeExperience.locator('.institution-mark img')).toHaveCount(2);
+  await expect(partTimeExperience.locator('.timeline-organization-link')).toHaveText(['滨寿司', 'CoCo壹番屋']);
+  await expect(partTimeExperience.locator('.timeline-role')).toHaveText(['厨房员工', '餐厅服务']);
+  const hamaEntry = partTimeExperience.locator('.timeline-entry').filter({
+    has: page.getByRole('link', { name: '滨寿司', exact: true }),
+  });
+  const cocoEntry = partTimeExperience.locator('.timeline-entry').filter({
+    has: page.getByRole('link', { name: 'CoCo壹番屋', exact: true }),
+  });
+  await expect(hamaEntry.locator('.institution-mark img')).toHaveAttribute('src', '/images/logo-hamazushi.png');
+  await expect(cocoEntry.locator('.institution-mark img')).toHaveAttribute('src', '/images/logo-coco-ichibanya.png');
 
-  const cocoMarkBox = await experience.locator('.institution-mark').nth(5).boundingBox();
-  const cocoLogoBox = await experience.locator('.institution-mark img').nth(5).boundingBox();
+  const cocoMarkBox = await cocoEntry.locator('.institution-mark').boundingBox();
+  const cocoLogoBox = await cocoEntry.locator('.institution-mark img').boundingBox();
   expect(cocoMarkBox).not.toBeNull();
   expect(cocoLogoBox).not.toBeNull();
   expect(
     cocoLogoBox!.x + cocoLogoBox!.width / 2 - (cocoMarkBox!.x + cocoMarkBox!.width / 2)
   ).toBe(1);
 
-  const teachingAssistantEntry = experience.locator('.timeline-entry').nth(2);
+  const teachingAssistantEntry = experience.locator('.timeline-entry').filter({
+    has: page.getByRole('link', { name: '会津大学', exact: true }),
+  });
+  await expect(teachingAssistantEntry.locator('.timeline-role')).toHaveText('助教');
   const markBox = await teachingAssistantEntry.locator('.institution-mark').boundingBox();
   const headingBox = await teachingAssistantEntry.locator('.timeline-entry-body').boundingBox();
   const descriptionBox = await teachingAssistantEntry.locator('.timeline-desc').boundingBox();
@@ -259,6 +294,10 @@ test('about resume renders organization logos and keeps them aligned', async ({ 
   expect(
     Math.abs(markBox!.y + markBox!.height / 2 - (headingBox!.y + headingBox!.height / 2))
   ).toBeLessThanOrEqual(1);
+
+  await desktopToc.getByRole('link', { name: '兼职经历', exact: true }).click();
+  await expect(page).toHaveURL(/\/zh\/about\/?#part-time-experience$/);
+  await expect(partTimeHeading).toBeFocused();
 
   await page.setViewportSize({ width: 411, height: 863 });
 
@@ -283,12 +322,22 @@ test('about resume renders organization logos and keeps them aligned', async ({ 
   expect(mobileEducationLocationBox!.y).toBeGreaterThan(mobileEducationTitleBox!.y);
   expect(mobileEducationRoleBox!.x).toBeLessThan(mobileEducationHeaderBox!.x);
 
-  const mobileExperienceEntry = experience.locator('.timeline-entry').nth(5);
-  const mobileExperienceHeaderBox = await mobileExperienceEntry.locator('.timeline-header').boundingBox();
-  const mobileExperienceRoleBox = await mobileExperienceEntry.locator('.timeline-role').boundingBox();
-  expect(mobileExperienceHeaderBox).not.toBeNull();
-  expect(mobileExperienceRoleBox).not.toBeNull();
-  expect(mobileExperienceRoleBox!.x).toBe(mobileExperienceHeaderBox!.x);
+  for (const entry of [teachingAssistantEntry, cocoEntry]) {
+    const mobileExperienceHeaderBox = await entry.locator('.timeline-header').boundingBox();
+    const mobileExperienceRoleBox = await entry.locator('.timeline-role').boundingBox();
+    expect(mobileExperienceHeaderBox).not.toBeNull();
+    expect(mobileExperienceRoleBox).not.toBeNull();
+    expect(mobileExperienceRoleBox!.x).toBe(mobileExperienceHeaderBox!.x);
+  }
+
+  const mobileToc = page.locator('[data-about-navigation] .about-toc-mobile');
+  await mobileToc.locator('summary').click();
+  expect(await mobileToc.locator('[data-about-jump]').evaluateAll((links) => links.map((link) => link.getAttribute('href'))))
+    .toEqual(sectionOrder.map((id) => `#${id}`));
+  await mobileToc.getByRole('link', { name: '兼职经历', exact: true }).click();
+  await expect(page).toHaveURL(/\/zh\/about\/?#part-time-experience$/);
+  await expect(partTimeHeading).toBeFocused();
+  await expect(mobileToc).not.toHaveAttribute('open', '');
 });
 
 test('CLI keyboard shortcut can search the generated site index', async ({ page }) => {
