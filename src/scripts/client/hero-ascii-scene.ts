@@ -33,6 +33,9 @@ const orbitAngle = -0.33;
 const orbitCos = Math.cos(orbitAngle);
 const orbitSin = Math.sin(orbitAngle);
 const orbitPitch = 0.41;
+const innerRadius = 1.16;
+const outerRadius = 2.08;
+const limbDepth = 0.48;
 const motion = window.matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)');
 let currentScene: HTMLElement | null = null;
 
@@ -44,28 +47,9 @@ function bell(distance: number) {
   return Math.exp(-distance * distance);
 }
 
-function sampleScene(x: number, y: number): Shade | undefined {
-  const along = x * orbitCos + y * orbitSin;
-  const across = -x * orbitSin + y * orbitCos;
+function sampleSurface(x: number, y: number, along: number, across: number): Shade | undefined {
   const distance = Math.hypot(x, y);
   const surfaceDepth = distance < 1 ? Math.sqrt(1 - distance * distance) : 0;
-  const orbitRadius = Math.hypot(along, across / orbitPitch);
-  const diskDepth = across * 2.22;
-
-  // The near half of the rings crosses the globe; the globe hides the far half.
-  if (orbitRadius > 1.16 && orbitRadius < 2.08 && (distance >= 1 || diskDepth > surfaceDepth)) {
-    const rings = 0.65 * bell((orbitRadius - 1.41) / 0.22)
-      + 0.58 * bell((orbitRadius - 1.75) / 0.105)
-      + 0.28 * bell((orbitRadius - 1.94) / 0.07);
-    const divisions = 1 - 0.9 * bell((orbitRadius - 1.59) / 0.036);
-    const threads = 0.82 + 0.18 * Math.sin(orbitRadius * 132);
-    const illumination = 1.05 - 0.12 * along + 0.14 * Math.sign(diskDepth);
-    return {
-      light: rings * divisions * threads * illumination,
-      tone: orbitRadius > 1.82 ? 'blue' : orbitRadius > 1.62 ? 'ivory' : 'bronze',
-      depth: diskDepth > 0 ? 1 : 0.29,
-    };
-  }
 
   if (distance < 1) {
     const lightAngle = clamp(-0.47 * x - 0.44 * y + 0.73 * surfaceDepth);
@@ -79,7 +63,7 @@ function sampleScene(x: number, y: number): Shade | undefined {
     return {
       light: 0.115 + lit * (0.4 + cloud * 0.71) + rim,
       tone: lit < 0.16 ? 'violet' : cloud < 0.44 ? 'blue' : cloud > 0.72 ? 'ivory' : 'bronze',
-      depth: 0.48 + surfaceDepth * 0.14,
+      depth: limbDepth + surfaceDepth * 0.14,
     };
   }
 
@@ -99,47 +83,56 @@ function sampleScene(x: number, y: number): Shade | undefined {
   if (halo > 0.042) return { light: halo, tone: 'blue', depth: 0.43 };
 }
 
-function makeSceneCells(width: number, height: number, pitchX: number, pitchY: number): Cell[] {
+function makeSceneCells(width: number, height: number, pitchX: number, pitchY: number) {
   const radius = Math.min(width * 0.228, height * 0.323);
-  const cells: Cell[] = [];
+  const surface: Cell[] = [];
+  // Ring points live in the plane of the disk, in CSS pixels from its center.
+  const nearRing: Cell[] = [];
+  const farRing: Cell[] = [];
   for (let row = 0; (row + 0.5) * pitchY < height; row++) {
-    const y = (row + 0.5) * pitchY;
+    const y = (row + 0.5) * pitchY - height * 0.53;
     for (let column = 0; (column + 0.5) * pitchX < width; column++) {
-      const x = (column + 0.5) * pitchX;
+      const x = (column + 0.5) * pitchX - width * 0.51;
       const seed = (Math.imul(column + 31, 73856093) ^ Math.imul(row + 19, 19349663)) >>> 0;
       const variation = seed % 17;
-      const sample = sampleScene((x - width * 0.51) / radius, (y - height * 0.53) / radius);
+      const along = (x * orbitCos + y * orbitSin) / radius;
+      const across = (-x * orbitSin + y * orbitCos) / radius;
+      const sample = sampleSurface(x / radius, y / radius, along, across);
       if (sample && sample.light > 0.035) {
-        cells.push({ x, y, ...sample, variation });
+        surface.push({ x, y, ...sample, variation });
+      }
+      const v = across / orbitPitch;
+      const r = Math.hypot(along, v);
+      if (r <= innerRadius || r >= outerRadius) continue;
+      const bands = 0.65 * bell((r - 1.41) / 0.22) + 0.58 * bell((r - 1.75) / 0.105)
+        + 0.28 * bell((r - 1.94) / 0.07);
+      const division = 1 - 0.9 * bell((r - 1.59) / 0.036);
+      const threads = 0.82 + 0.18 * Math.sin(r * 132);
+      const facing = Math.max(-1, Math.min(1, v * 2));
+      const light = bands * division * threads * (1.05 - 0.12 * along + 0.14 * facing);
+      if (light > 0.035) {
+        (v >= 0 ? nearRing : farRing).push({
+          x: along * radius, y: v * radius, variation, light,
+          tone: r > 1.82 ? 'blue' : r > 1.62 ? 'ivory' : 'bronze',
+          depth: 0.645 + 0.355 * facing,
+        });
       }
     }
   }
-  return cells;
+  return { surface, nearRing, farRing, radius };
 }
 
 function makeBackdrop(width: number, height: number, pitchX: number, pitchY: number): Cell[] {
   const symbols = ['.', ':', '.', '-', '+', '~'];
   const cells: Cell[] = [];
-  const inset = 10;
-  const columns = Math.max(2, Math.round((width - inset * 2) / pitchX));
-  const rows = Math.max(2, Math.round((height - inset * 2) / pitchY));
-  for (let row = 0; row <= rows; row++) {
-    const v = row / rows;
-    const y = inset + v * (height - inset * 2);
-    for (let column = 0; column <= columns; column++) {
-      const u = column / columns;
-      const x = inset + u * (width - inset * 2);
-      const horizontal = row === 0 || row === rows;
-      const vertical = column === 0 || column === columns;
-      if (horizontal || vertical) {
-        cells.push({
-          x, y, tone: 'bronze', variation: 0,
-          glyph: horizontal && vertical ? '+' : horizontal ? '-' : '|',
-          light: horizontal && vertical ? 0.71 : 0.145,
-        });
-        continue;
-      }
-
+  const columns = Math.max(1, Math.round(width / pitchX));
+  const rows = Math.max(1, Math.round(height / pitchY));
+  for (let row = 0; row < rows; row++) {
+    const v = (row + 0.5) / rows;
+    const y = v * height;
+    for (let column = 0; column < columns; column++) {
+      const u = (column + 0.5) / columns;
+      const x = u * width;
       const seed = (Math.imul(column + 3, 59365217) ^ Math.imul(row + 71, 83995403)) >>> 0;
       const lane = v - (0.47 + 0.23 * Math.cos(u * 5.4 - 0.9));
       const dust = bell(lane / 0.14) * 0.48 + bell((lane + 0.25) / 0.10) * 0.22;
@@ -198,6 +191,9 @@ function mountScene() {
   const listeners = new AbortController();
   const { signal } = listeners;
   let cells: Cell[] = [];
+  let planet: ReturnType<typeof makeSceneCells> | undefined;
+  let centerX = 0;
+  let centerY = 0;
   let target: View = { x: 0, y: 0, light: 0, tiltX: 0, tiltY: 0 };
   let view: View = { ...target };
   let width = 0;
@@ -208,15 +204,25 @@ function mountScene() {
   let gridFont = '';
 
   function render() {
-    if (!context) return;
-    context.clearRect(0, 0, width, height);
-    context.font = gridFont;
+    if (!context || !planet) return;
+    const ctx = context;
+    ctx.clearRect(0, 0, width, height);
+    ctx.font = gridFont;
     let font = gridFont;
     const radiusSquared = focusRadius * focusRadius;
-    for (const cell of cells) {
+    const moveX = view.tiltX * 5;
+    const moveY = view.tiltY * 3.5;
+    const cx = centerX + limbDepth * moveX;
+    const cy = centerY + limbDepth * moveY;
+    const { radius, surface, nearRing, farRing } = planet;
+    const tiltRadius = Math.max(radius, 40);
+    const angle = orbitAngle + (moveX * orbitCos + moveY * orbitSin) * 0.33 / tiltRadius;
+    const pitch = orbitPitch + (-moveX * orbitSin + moveY * orbitCos) * 0.38 / tiltRadius;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+
+    function draw(cell: Cell, x: number, y: number) {
       const depth = cell.depth ?? 0;
-      const x = cell.x + view.tiltX * depth * 5;
-      const y = cell.y + view.tiltY * depth * 3.5;
       const dx = x - view.x;
       const dy = y - view.y;
       const falloff = Math.max(0, 1 - (dx * dx + dy * dy) / radiusSquared);
@@ -225,14 +231,53 @@ function mountScene() {
       const group = glyphs[Math.min(glyphs.length - 1, Math.floor(light * glyphs.length))];
       const nextFont = cell.font ?? gridFont;
       if (nextFont !== font) {
-        context.font = nextFont;
+        ctx.font = nextFont;
         font = nextFont;
       }
-      context.globalAlpha = Math.pow(light, 0.72);
-      context.fillStyle = colors[cell.tone];
-      context.fillText(cell.glyph ?? group[cell.variation % group.length], x, y);
+      ctx.globalAlpha = Math.pow(light, 0.72);
+      ctx.fillStyle = colors[cell.tone];
+      ctx.fillText(cell.glyph ?? group[cell.variation % group.length], x, y);
     }
-    context.globalAlpha = 1;
+    // The same orthographic projection positions the two halves and their occlusion mask.
+    function drawRing(points: Cell[]) {
+      for (const point of points) {
+        const projectedY = point.y * pitch;
+        draw(point, cx + point.x * cos - projectedY * sin, cy + point.x * sin + projectedY * cos);
+      }
+    }
+
+    for (const cell of cells) {
+      draw(cell, cell.x + moveX * (cell.depth ?? 0), cell.y + moveY * (cell.depth ?? 0));
+    }
+    // All planet glyphs use this font. save/restore below only scopes the clip.
+    ctx.font = gridFont;
+    font = gridFont;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.moveTo(cx + radius, cy);
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.clip('evenodd');
+    drawRing(farRing);
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    const outer = outerRadius * radius;
+    const inner = innerRadius * radius;
+    ctx.moveTo(cx + outer * cos, cy + outer * sin);
+    ctx.ellipse(cx, cy, outer, outer * pitch, angle, 0, Math.PI);
+    ctx.lineTo(cx - inner * cos, cy - inner * sin);
+    ctx.ellipse(cx, cy, inner, inner * pitch, angle, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.clip('evenodd');
+    for (const cell of surface) {
+      draw(cell, centerX + cell.x + moveX * (cell.depth ?? 0), centerY + cell.y + moveY * (cell.depth ?? 0));
+    }
+    ctx.restore();
+    drawRing(nearRing);
+    ctx.globalAlpha = 1;
   }
 
   function animate(now: number) {
@@ -287,14 +332,12 @@ function mountScene() {
     gridFont = `500 ${fontSize}px ui-monospace, Consolas, monospace`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    const orbitCells = makeSceneCells(orbit.width, orbit.height, pitchX, pitchY);
-    for (const cell of orbitCells) {
-      cell.x += orbit.left - bounds.left;
-      cell.y += orbit.top - bounds.top;
-    }
-    const frameCells = makeBackdrop(width, height, pitchX, pitchY);
+    planet = makeSceneCells(orbit.width, orbit.height, pitchX, pitchY);
+    centerX = orbit.left - bounds.left + orbit.width * 0.51;
+    centerY = orbit.top - bounds.top + orbit.height * 0.53;
+    const backdropCells = makeBackdrop(width, height, pitchX, pitchY);
     const greetingCells = makeGreetingCells(greeting, bounds, context);
-    cells = [...frameCells, ...orbitCells, ...greetingCells];
+    cells = [...backdropCells, ...greetingCells];
     settle();
     scene.toggleAttribute('data-ascii-ready', greetingCells.length > 0);
   }

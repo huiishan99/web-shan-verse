@@ -30,12 +30,31 @@ const words = [
   <span class="visually-hidden">Shan Verse</span>
   <span class="wordmark-art" aria-hidden="true">
     {words.map((word) => (
-      <span class="wordmark-word">{word.split(/(:+)/).map((run) =>
+      <ascii-scan-word class="wordmark-word" data-ink={word}>{word.split(/(:+)/).map((run) =>
         run.startsWith(':') ? <span class="bevel">{run}</span> : run
-      )}</span>
+      )}</ascii-scan-word>
     ))}
   </span>
 </h1>
+
+<script>
+  const canShine = matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)');
+
+  if (!customElements.get('ascii-scan-word')) {
+    customElements.define('ascii-scan-word', class extends HTMLElement {
+      constructor() {
+        super();
+        this.addEventListener('pointermove', (event) => {
+          if (event.pointerType === 'touch' || !canShine.matches) return;
+          this.style.setProperty('--shine-x', event.offsetX + 'px');
+          this.style.setProperty('--shine-y', event.offsetY + 'px');
+          this.toggleAttribute('data-lit', true);
+        });
+        this.addEventListener('pointerleave', () => this.removeAttribute('data-lit'));
+      }
+    });
+  }
+</script>
 
 <style>
   .hero-wordmark {
@@ -57,6 +76,7 @@ const words = [
   }
 
   .wordmark-word {
+    position: relative;
     color: #fff1ce;
     white-space: pre;
     transform: skewX(-9deg);
@@ -65,6 +85,25 @@ const words = [
 
   .bevel {
     color: #9b7d55;
+    pointer-events: none;
+  }
+
+  @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .wordmark-word::after {
+      content: attr(data-ink);
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      color: #fff9e9;
+      text-shadow: 0 0 0.22em #ffd497, 0 0 0.5em #d7a056;
+      mask-image: radial-gradient(circle at var(--shine-x, 0px) var(--shine-y, 0px), black 0.5em, transparent 5em);
+      opacity: 0;
+      transition: opacity 160ms ease-out;
+    }
+
+    .wordmark-word[data-lit]::after {
+      opacity: 1;
+    }
   }
 
   @media (forced-colors: active) {
