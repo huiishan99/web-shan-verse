@@ -5,6 +5,8 @@ import SiteStats from '../SiteStats.astro';
 import TrustedInlineHtml from '../TrustedInlineHtml.astro';
 import HomeInteractions from '../home/HomeInteractions.astro';
 import HomeShowcase from '../home/HomeShowcase.astro';
+import HeroAsciiScene from '../home/HeroAsciiScene.astro';
+import HeroAsciiWordmark from '../home/HeroAsciiWordmark.astro';
 import { currentStatus } from '../../data/status';
 import { timelineData } from '../../data/timeline';
 import { defaultLocale, localizePath, localizeString, type Locale } from '../../i18n/config';
@@ -77,37 +79,27 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
   <div class="container">
     <!-- Hero Section -->
     <section class="hero">
-      <div class="hero-content">
-        <p class="hero-greeting">{t.home.greeting}</p>
-        <h1 class="hero-title">
-          <span class="title-line">SHAN</span>
-          <span class="title-decoration" aria-hidden="true">
-            <span class="title-rule"></span>
-            <svg class="title-star" viewBox="0 0 64 64" focusable="false">
-              <path
-                class="title-star-core"
-                d="M32 2C35.2 19.6 44.4 28.8 62 32C44.4 35.2 35.2 44.4 32 62C28.8 44.4 19.6 35.2 2 32C19.6 28.8 28.8 19.6 32 2Z"
-              />
-            </svg>
-            <span class="title-rule"></span>
-          </span>
-          <span class="title-line">VERSE</span>
-        </h1>
-        <p class="hero-tagline">{t.home.tagline}</p>
-        
-        <div class="hero-intro">
-          <p><TrustedInlineHtml html={introHtml} /></p>
+      <HeroAsciiScene>
+        <div slot="heading">
+          <p class="hero-greeting" data-ascii-greeting><span aria-hidden="true">&gt;</span> {t.home.greeting}</p>
+          <HeroAsciiWordmark />
         </div>
-        
-        <div class="hero-actions">
-          <a href={aboutPath} class="btn">
-            <Icon name="gear" size={16} /> {t.home.aboutButton}
-          </a>
-          <a href={localizePath('/journey', lang)} class="btn" data-journey-preload data-astro-prefetch="hover">
-            <Icon name="earthAtlas" size={16} /> {t.home.projectsButton}
-          </a>
+
+        <div slot="details">
+          <div class="hero-intro">
+            <p><TrustedInlineHtml html={introHtml} /></p>
+          </div>
+
+          <div class="hero-actions">
+            <a href={aboutPath} class="hero-link">
+              <span aria-hidden="true">[</span> {t.home.aboutButton} <span aria-hidden="true">]</span>
+            </a>
+            <a href={localizePath('/journey', lang)} class="hero-link" data-journey-preload data-astro-prefetch="hover">
+              <span aria-hidden="true">[</span> {t.home.projectsButton} <span aria-hidden="true">]</span>
+            </a>
+          </div>
         </div>
-      </div>
+      </HeroAsciiScene>
       
       <aside class="hero-status">
         <div class="status-card">
@@ -364,83 +356,33 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
 <style>
   .hero {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: var(--space-xl);
-    align-items: start;
-    padding: var(--space-xl) 0;
+    gap: var(--space-lg);
+    padding: var(--space-lg) 0 var(--space-xl);
   }
-  
+
   .hero-greeting {
-    color: var(--color-text-secondary);
-    font-size: 1rem;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
+    color: var(--color-brass-light);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
     margin-bottom: var(--space-sm);
   }
-  
-  .hero-title {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    margin-bottom: var(--space-md);
-  }
-  
-  .title-line {
-    font-size: 4rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    line-height: 1.1;
-  }
-  
-  .title-decoration {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.9rem;
-    margin: var(--space-xs) 0;
+
+  .hero-greeting > span {
     color: var(--color-brass);
-  }
-
-  .title-rule {
-    width: 1.55rem;
-    height: 2px;
-    background: linear-gradient(90deg, var(--color-brass), rgba(201, 162, 39, 0.38));
-  }
-
-  .title-rule:last-child {
-    background: linear-gradient(90deg, rgba(201, 162, 39, 0.38), var(--color-brass));
-  }
-
-  .title-star {
-    display: block;
-    width: 1.18rem;
-    height: 1.18rem;
-    overflow: visible;
-    filter: drop-shadow(0 0 6px rgba(201, 162, 39, 0.32));
-  }
-
-  .title-star-core {
-    fill: currentColor;
-  }
-  
-  .hero-tagline {
-    font-family: var(--font-home-copy);
-    font-style: italic;
-    color: var(--color-text-secondary);
-    font-size: 1.15rem;
-    margin-bottom: var(--space-lg);
-    padding-left: var(--space-md);
-    border-left: 2px solid var(--color-brass-dark);
+    margin-inline-end: 0.28ch;
   }
   
   .hero-intro {
-    font-family: var(--font-home-copy);
-    max-width: 500px;
-    margin-bottom: var(--space-lg);
+    font-family: var(--font-mono);
+    max-width: 51ch;
+    margin-bottom: var(--space-md);
   }
   
   .hero-intro p {
     color: var(--color-text-secondary);
-    line-height: 1.8;
+    font-size: clamp(0.82rem, 2.85cqi, 0.93rem);
+    line-height: 1.75;
   }
   
   .highlight,
@@ -461,47 +403,42 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
   
   .hero-actions {
     display: flex;
-    gap: var(--space-md);
+    flex-wrap: wrap;
+    gap: 0.3rem var(--space-md);
   }
 
-  .hero-actions .btn {
-    font-family: var(--font-home-copy);
-    background: transparent;
-    border: 1px solid var(--color-brass);
-    border-radius: 0;
+  .hero-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.54ch;
+    min-height: 44px;
+    color: #f4dba6;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+
+  .hero-link span {
     color: var(--color-brass);
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transform: none;
   }
 
-  .hero-actions .btn :global(.icon) {
-    transition: color 0.3s ease;
+  .hero-link:hover,
+  .hero-link:focus-visible {
+    color: var(--color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
   }
 
-  .hero-actions .btn:hover {
-    background: var(--color-brass);
-    border-color: var(--color-brass);
-    color: var(--color-bg-primary);
-    box-shadow: none;
-    transform: none;
-  }
-
-  .hero-actions .btn:hover :global(.icon) {
-    color: var(--color-bg-primary);
-  }
-  
   .hero-status {
-    width: auto;
-    min-width: 200px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-md);
+    align-items: stretch;
   }
   
   .status-card {
     position: relative;
-    padding: var(--space-lg);
+    padding: var(--space-md) var(--space-lg);
     background: rgba(13, 13, 18, 0.6);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -533,7 +470,7 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
     color: var(--color-brass);
     letter-spacing: 0.15em;
     text-transform: uppercase;
-    margin-bottom: var(--space-md);
+    margin-bottom: var(--space-sm);
   }
   
   .status-badge {
@@ -548,9 +485,9 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
   
   .status-list {
     list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px var(--space-sm);
   }
   
   .status-list li {
@@ -1102,18 +1039,6 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
   
   /* Responsive */
   @media (max-width: 900px) {
-    .hero {
-      grid-template-columns: 1fr;
-    }
-    
-    .hero-status {
-      width: 100%;
-    }
-    
-    .title-line {
-      font-size: 2.5rem;
-    }
-    
     .activity-header {
       align-items: flex-start;
       flex-direction: column;
@@ -1157,38 +1082,8 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
       padding: 0.75rem 0 var(--space-lg);
     }
 
-    .hero-actions {
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
-    .hero-actions .btn {
-      justify-content: center;
-    }
-
-    .hero-actions .btn {
-      background:
-        linear-gradient(180deg, rgba(201, 162, 39, 0.11), rgba(201, 162, 39, 0.045)),
-        var(--surface-glass);
-      border: 1px solid rgba(201, 162, 39, 0.34);
-      border-radius: 4px;
-      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
-      backdrop-filter: blur(var(--surface-blur));
-      -webkit-backdrop-filter: blur(var(--surface-blur));
-    }
-
-    .hero-actions .btn:hover {
-      background:
-        linear-gradient(180deg, rgba(201, 162, 39, 0.18), rgba(201, 162, 39, 0.08)),
-        var(--surface-glass-hover);
-      border-color: rgba(212, 168, 75, 0.68);
-      color: var(--color-brass-light);
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2), 0 0 16px rgba(201, 162, 39, 0.1);
-      transform: translateY(-1px);
-    }
-
-    .hero-actions .btn:hover :global(.icon) {
-      color: currentColor;
+    .hero-status {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .activity {

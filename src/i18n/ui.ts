@@ -77,7 +77,6 @@ export const ui = {
     home: {
       title: 'Home',
       greeting: 'Welcome to',
-      tagline: 'Curiosity fuels the journey, code lights the way.',
       intro: `Hi, I'm <span class="highlight">Lai HuiShan</span> — A person who loves the world. If you want to know more About Me, please click on "{aboutLink}" button below.`,
       aboutButton: 'About Me',
       projectsButton: 'Enter Atlas',
@@ -288,7 +287,6 @@ export const ui = {
     home: {
       title: '首页',
       greeting: '欢迎来到',
-      tagline: '好奇心为旅程提供动力，代码照亮前方的路。',
       intro: `嗨，我是 <span class="highlight">Lai HuiShan</span> —— 一个热爱这个世界的人。如果你想了解更多关于我的信息，请点击下面的「{aboutLink}」按钮。`,
       aboutButton: '关于我',
       projectsButton: '进入星图',
@@ -499,7 +497,6 @@ export const ui = {
     home: {
       title: 'ホーム',
       greeting: 'ようこそ',
-      tagline: '好奇心が旅の燃料となり、コードが道を照らします。',
       intro: `こんにちは、私は <span class="highlight">Lai HuiShan</span> です —— 世界を愛する人です。私についてもっと知りたい場合は、下の「{aboutLink}」ボタンをクリックしてください。`,
       aboutButton: '私について',
       projectsButton: '星図へ',

@@ -245,19 +245,20 @@ for (const locale of ['en', 'zh', 'ja']) {
       family: cjkFamily, weight, text: locale === 'ja' ? '日本語 仮名 カタカナ' : '中文 简体 繁體 漢字',
     })));
     const styles = await page.evaluate(() => Object.fromEntries([
-      ['body', 'body'], ['navigation', '.nav-links a'], ['tagline', '.hero-tagline'], ['intro', '.hero-intro'],
+      ['body', 'body'], ['navigation', '.nav-links a'], ['wordmark', '.wordmark-word'], ['intro', '.hero-intro p'],
     ].map(([name, selector]) => {
         const element = document.querySelector(selector)!;
         const style = getComputedStyle(element);
-        return [name, { family: style.fontFamily, weight: style.fontWeight, style: style.fontStyle }];
+        return [name, { family: style.fontFamily, weight: style.fontWeight }];
       })));
     expect(styles.body.family).toContain('Crimson Pro');
     expect(styles.body.family).toContain(cjkFamily);
-    expect(styles.tagline.style).toBe('italic');
+    expect(styles.wordmark.family.split(',')[0]).toContain('JetBrains Mono');
+    expect(styles.wordmark.weight).toBe('500');
+    expect(styles.intro.family).toBe(styles.wordmark.family);
+    expect(styles.intro.family).toContain(cjkFamily);
     if (locale === 'zh') {
       expect(styles.navigation.family).toContain('Zhuque Fangsong Navigation');
-      expect(styles.tagline.family).toContain('Zhuque Fangsong Home');
-      expect(styles.intro.family).toContain('Zhuque Fangsong Home');
     } else expect(styles.navigation.family).not.toContain('Zhuque Fangsong');
     // Existing About dates ask for 700, while the delivered Mono family ends at
     // 500. Keep that nearest-face/synthetic-bold behavior instead of adding 700.

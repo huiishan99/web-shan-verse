@@ -1,0 +1,79 @@
+---
+// The scan lines and dotted edges share a single character grid.
+const words = [
+  [
+    '  ======   ==    ==     ====     ==    ==',
+    ' =======:  ==:   ==:   ======    ===   ==:',
+    ' ==::::::  ==:   ==:   ==::==:   ====  ==:',
+    ' =====     ========:  ==::  ==   ==:== ==:',
+    '  =====    ========:  ========:  ==:==:==:',
+    '   ::==:   ==::::==:  ========:  ==: ====:',
+    '=======:   ==:   ==:  ==::::==:  ==:  ===:',
+    '======::   ==:   ==:  ==:   ==:  ==:   ==:',
+    ' ::::::     ::    ::   ::    ::   ::    ::',
+  ].join('\n'),
+  [
+    '==    ==   ========   ======       ======   ========',
+    '==:   ==:  ========:  =======     =======:  ========:',
+    '==:   ==:  ==:::::::  ==:::==:    ==::::::  ==:::::::',
+    ' ==  ==::  ======     =======:    =====     ======',
+    ' ==: ==:   ======:    ======::     =====    ======:',
+    '  ====::   ==:::::    ==::==:       ::==:   ==:::::',
+    '  ====:    ========   ==:  ==    =======:   ========',
+    '   ==::    ========:  ==:   ==   ======::   ========:',
+    '    ::      ::::::::   ::    ::   ::::::     ::::::::',
+  ].join('\n'),
+];
+---
+
+<h1 class="hero-wordmark">
+  <span class="visually-hidden">Shan Verse</span>
+  <span class="wordmark-art" aria-hidden="true">
+    {words.map((word) => (
+      <span class="wordmark-word">{word.split(/(:+)/).map((run) =>
+        run.startsWith(':') ? <span class="bevel">{run}</span> : run
+      )}</span>
+    ))}
+  </span>
+</h1>
+
+<style>
+  .hero-wordmark {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+  }
+
+  .wordmark-art {
+    display: grid;
+    justify-items: start;
+    gap: 1.05em;
+    font-family: var(--font-mono);
+    font-size: min(0.94rem, 2.9cqi);
+    font-weight: 500;
+    font-variant-ligatures: none;
+    letter-spacing: 0;
+    line-height: 0.8;
+  }
+
+  .wordmark-word {
+    color: #fff1ce;
+    white-space: pre;
+    transform: skewX(-9deg);
+    transform-origin: left bottom;
+  }
+
+  .bevel {
+    color: #9b7d55;
+  }
+
+  @media (forced-colors: active) {
+    .wordmark-word {
+      color: CanvasText;
+    }
+
+    .bevel {
+      visibility: hidden;
+    }
+  }
+</style>
