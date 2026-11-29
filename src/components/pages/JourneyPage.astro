@@ -9,6 +9,12 @@ interface Props {
 }
 
 const { lang = defaultLocale } = Astro.props;
+const timelineDateFormatter = new Intl.DateTimeFormat(lang, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
 
 const journeyCopy: Record<Locale, {
   title: string;
@@ -166,6 +172,11 @@ const timelineYears = [...timelineData]
                       <article class:list={['atlas-event', { 'atlas-event--major': event.weight === 'major' }]}>
                         <span class="atlas-event-node" aria-hidden="true"></span>
                         <h3>{localizeString(event.title, lang)}</h3>
+                        {event.category === 'research' && event.date && (
+                          <time class="atlas-event-date" datetime={event.date}>
+                            {timelineDateFormatter.format(new Date(`${event.date}T00:00:00Z`))}
+                          </time>
+                        )}
                         <p>{localizeString(event.description, lang)}</p>
                       </article>
                     ))}
@@ -547,6 +558,15 @@ const timelineYears = [...timelineData]
     font-family: var(--font-editorial);
     font-size: 0.94rem;
     line-height: 1.25;
+  }
+
+  .atlas-event-date {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--color-brass-light);
+    font-family: var(--font-editorial);
+    font-size: 0.72rem;
+    line-height: 1.35;
   }
 
   .atlas-event p {

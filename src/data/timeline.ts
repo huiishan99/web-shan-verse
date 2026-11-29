@@ -25,6 +25,22 @@ export const timelineData: TimelineYear[] = [
     events: [
       {
         month: { en: "November", zh: "十一月", ja: "11月" },
+        date: "2026-11-29",
+        title: {
+          en: "A Special Wedding Gift",
+          zh: "一份特别的新婚祝福",
+          ja: "特別な結婚祝い"
+        },
+        weight: "standard",
+        category: "life",
+        description: {
+          en: "To celebrate our marriage, my partner’s company president offered to cover dinner at any restaurant, even its most expensive set menu. We went out for a full-course crab dinner.",
+          zh: "伴侣公司的社长为庆祝我们新婚请客，餐厅可以自己选，连店里最贵的套餐也可以报销。我们选了全蟹套餐，一起吃了顿庆祝晚餐。",
+          ja: "パートナーの勤務先の社長が結婚祝いに食事をごちそうしてくださいました。お店は自由に選べて、いちばん高いコースでも費用を負担していただけるとのことで、二人でカニづくしのコースを楽しみました。"
+        }
+      },
+      {
+        month: { en: "November", zh: "十一月", ja: "11月" },
         date: "2026-11-27",
         title: {
           en: "ETLTC 2027 Paper Acceptance",

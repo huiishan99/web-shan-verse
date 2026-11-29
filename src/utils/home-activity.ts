@@ -20,7 +20,7 @@ export type ActivitySignal = {
   date: Date;
   datetime: string;
   displayDate: string;
-  dateSource: 'blog date' | 'timeline month';
+  dateSource: 'blog date' | 'timeline date' | 'timeline month';
   href: string;
   title: string;
   type: 'blog' | 'activity' | 'milestone';
@@ -78,13 +78,12 @@ function getTimelineMonthAnchor(event: TimelineEvent, year: number): Date {
   const monthName = localizeString(event.month, 'en').toLowerCase();
   const monthIndex = timelineMonthIndex[monthName] ?? 0;
 
-  // Timeline only stores month-level precision. The first day is a rendering
-  // anchor for the daily signal grid, not the actual date of the event.
+  // Month-only entries use the first day as a grid anchor.
   return new Date(Date.UTC(year, monthIndex, 1));
 }
 
-function formatTimelineMonth(event: TimelineEvent, year: number, lang: Locale): string {
-  return getTimelineMonthAnchor(event, year).toLocaleDateString(dateLocale[lang], {
+function formatTimelineMonth(date: Date, lang: Locale): string {
+  return date.toLocaleDateString(dateLocale[lang], {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
@@ -215,17 +214,20 @@ export function buildHomepageActivityModel({
   }));
 
   const timelineSignals: ActivitySignal[] = timelineData.flatMap((yearData) =>
-    yearData.events.map((event) => {
-      const monthAnchor = getTimelineMonthAnchor(event, yearData.year);
+    yearData.events.map<ActivitySignal>((event) => {
+      const recordedDate = event.date ? new Date(`${event.date}T00:00:00Z`) : undefined;
+      const hasExactDate = recordedDate !== undefined && Number.isFinite(recordedDate.getTime())
+        && toDateKey(recordedDate) === event.date;
+      const date = hasExactDate ? recordedDate : getTimelineMonthAnchor(event, yearData.year);
 
       return {
-        date: monthAnchor,
-        datetime: monthAnchor.toISOString().slice(0, 7),
-        displayDate: formatTimelineMonth(event, yearData.year, lang),
-        dateSource: 'timeline month' as const,
+        date,
+        datetime: hasExactDate ? toDateKey(date) : toDateKey(date).slice(0, 7),
+        displayDate: hasExactDate ? formatActivityDate(date, lang) : formatTimelineMonth(date, lang),
+        dateSource: hasExactDate ? 'timeline date' : 'timeline month',
         href: `${localizePath('/journey', lang)}?view=timeline`,
         title: localizeString(event.title, lang),
-        type: event.weight === 'major' ? 'milestone' as const : 'activity' as const,
+        type: event.weight === 'major' ? 'milestone' : 'activity',
       };
     })
   );
