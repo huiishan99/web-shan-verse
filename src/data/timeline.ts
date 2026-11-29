@@ -34,9 +34,9 @@ export const timelineData: TimelineYear[] = [
         weight: "major",
         category: "research",
         description: {
-          en: "Received the acceptance notification for a paper at ETLTC 2027.",
-          zh: "收到 ETLTC 2027 论文接收通知。",
-          ja: "ETLTC 2027 の論文採択通知を受け取りました。"
+          en: "A research paper was accepted by ETLTC 2027, with me as the second author.",
+          zh: "一篇研究论文被 ETLTC 2027 接收，我为第二作者。",
+          ja: "研究論文が ETLTC 2027 に採択され、私は第二著者として参加しました。"
         }
       },
       {

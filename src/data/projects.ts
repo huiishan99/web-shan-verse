@@ -936,6 +936,23 @@ export const projectCategories: ProjectCategory[] = [
         icon: "publication",
         items: [
             {
+                slug: "java-to-python-transfer-explanation",
+                title: "Evaluating the Reliability of Java-to-Python Transfer Explanation in LLM-Based Code Repair",
+                authors: "Ke Li, Huishan Lai, Runtong He, Yutaka Watanobe",
+                conference: {
+                    en: "ETLTC 2027 · Publication pending",
+                    zh: "ETLTC 2027 · 待正式发表",
+                    ja: "ETLTC 2027 · 正式公開待ち"
+                },
+                description: {
+                    en: "Evaluates how reliably large language models explain Python code repairs when prompted to consider a Java programming background. Accepted by ETLTC 2027 on November 27, 2026.",
+                    zh: "评估大语言模型在考虑 Java 编程背景时，对 Python 代码修复所作解释的可靠性。于 2026 年 11 月 27 日获 ETLTC 2027 接收。",
+                    ja: "Java のプログラミング経験を考慮するよう促したとき、大規模言語モデルが Python コードの修正をどの程度信頼できる形で説明するかを評価する研究です。2026年11月27日に ETLTC 2027 に採択されました。"
+                },
+                status: "accepted",
+                tags: ["LLMs", "Code Repair", "Programming Education"]
+            },
+            {
                 slug: "efficient-ai-for-network-security",
                 title: "CATN Latent Channel Reweighting for Compact Tabular IoT Intrusion Detection",
                 authors: {

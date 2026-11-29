@@ -252,7 +252,7 @@ test('Unity keeps its VR entries while omitting the removed Master Project', () 
 test('four additional course overviews have localized copy without private source links', () => {
   const school = projectCategories.find(({ id }) => id === 'school');
   assert.equal(school.items.length, 9);
-  assert.equal(projectRecords.length, 51);
+  assert.equal(projectRecords.length, 52);
   for (const slug of ['wireless-and-mobile-networks', 'mathematics-and-post-quantum-cryptography', 'numerical-modeling-and-simulations', 'research-paper-writing-seminar']) {
     const item = school.items.find((project) => project.slug === slug);
     assert.ok(item);
