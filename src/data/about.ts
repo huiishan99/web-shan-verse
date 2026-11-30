@@ -155,9 +155,9 @@ export const experience: ExperienceItem[] = [
     // 2022 seed announcement confirms An Vu's founding role and the $4.1M round.
     // TMW Radio's April 2025 interview describes Cardente as a Barça scouting collaborator.
     description: {
-      en: "Lead product engineering for a sports IP registry and AI licensing platform. Collaborate with CTO An Vu (former NASA/JPL engineer and co-founder of Logseq, which raised $4.1M in seed funding), CEO Michael Fisk (former MGM and Sony Pictures executive), and CMO Guglielmo Cardente (worked with FC Barcelona’s scouting department).",
-      zh: "负责体育数字权益登记与 AI 授权平台的产品工程。与 CTO An Vu（前 NASA/JPL 工程师、获 410 万美元种子融资的 Logseq 联合创始人）、CEO Michael Fisk（前米高梅及索尼影业营销高管）和 CMO Guglielmo Cardente（曾与巴塞罗那足球俱乐部球探部门合作）协作。",
-      ja: "スポーツのデジタル権利登録とAI利用許諾のプラットフォーム開発を主導。CTOのAn Vu（元NASA/JPLエンジニア、410万米ドルのシード資金を調達したLogseqの共同創業者）、CEOのMichael Fisk（MGMとソニー・ピクチャーズの元マーケティング幹部）、CMOのGuglielmo Cardente（FCバルセロナのスカウト部門との協力経験）と協業。"
+      en: "Lead product engineering for a sports IP registry and AI licensing platform. Collaborate directly with CTO An Vu (former NASA/JPL engineer and co-founder of Logseq, which raised $4.1M in seed funding), CEO Michael Fisk (former film marketing executive at MGM, Lionsgate, Warner Bros., and Sony Pictures), and CMO Guglielmo Cardente (worked with FC Barcelona’s scouting department).",
+      zh: "负责体育数字权益登记与 AI 授权平台的产品工程。直接与 CTO An Vu（前 NASA/JPL 工程师、获 410 万美元种子融资的 Logseq 联合创始人）、CEO Michael Fisk（曾任米高梅、狮门影业、华纳兄弟和索尼影业的电影营销高管）和 CMO Guglielmo Cardente（曾与巴塞罗那足球俱乐部球探部门合作）协作。",
+      ja: "スポーツのデジタル権利登録とAI利用許諾のプラットフォーム開発を主導。CTOのAn Vu（元NASA/JPLエンジニア、410万米ドルのシード資金を調達したLogseqの共同創業者）、CEOのMichael Fisk（MGM、ライオンズゲート、ワーナー・ブラザース、ソニー・ピクチャーズで映画マーケティングの幹部を歴任）、CMOのGuglielmo Cardente（FCバルセロナのスカウト部門との協力経験）と直接協業。"
     },
     descriptionLinks: {
       "An Vu": "https://www.linkedin.com/in/anoffvu",
