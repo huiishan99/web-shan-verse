@@ -70,18 +70,19 @@ export function getBlogIndexKindFromSlug(slug: string): BlogPostKind | undefined
   return blogIndexKinds.find((kind) => blogKindSlugs[kind] === slug);
 }
 
-function truncatePlainText(text: string, maxLength: number): string {
+function truncatePlainText(text: string, maxLength: number, ellipsis = '...'): string {
   if (text.length <= maxLength) return text;
 
-  return `${text.slice(0, maxLength).trim()}...`;
+  return `${text.slice(0, maxLength).trim()}${ellipsis}`;
 }
 
 function stripTerminalPunctuation(text: string): string {
   return text.replace(/[。！？!?.,，、；;：:]+$/u, '').trim();
 }
 
-function isGeneratedNoteTitle(title: string): boolean {
-  return generatedNoteTitlePatterns.some((pattern) => pattern.test(title.trim()));
+function hasGeneratedNoteTitle(post: BlogPost): boolean {
+  return getBlogPostKind(post) === 'note'
+    && generatedNoteTitlePatterns.some((pattern) => pattern.test(post.data.title.trim()));
 }
 
 function getPlainTextTitle(body: string, maxLength: number): string | undefined {
@@ -99,19 +100,21 @@ function getPlainTextTitle(body: string, maxLength: number): string | undefined 
 }
 
 export function getBlogPostDisplayTitle(post: BlogPost, locale: Locale): string {
-  if (getBlogPostKind(post) !== 'note' || !isGeneratedNoteTitle(post.data.title)) {
+  if (!hasGeneratedNoteTitle(post)) {
     return post.data.title;
   }
 
   return getPlainTextTitle(post.body ?? '', blogDisplayTitleLengths[locale]) || post.data.title;
 }
 
-export function getPlainTextExcerpt(body: string, maxLength = 150): string {
-  const cleanText = extractMarkdownPlainText(body);
+export function getBlogPostSignalPreview(post: BlogPost, locale: Locale): string {
+  if (!hasGeneratedNoteTitle(post)) return post.data.title;
 
-  if (cleanText.length <= maxLength) return cleanText;
+  return getPlainTextExcerpt(post.body ?? '', blogDisplayTitleLengths[locale], '…') || post.data.title;
+}
 
-  return truncatePlainText(cleanText, maxLength);
+export function getPlainTextExcerpt(body: string, maxLength = 150, ellipsis = '...'): string {
+  return truncatePlainText(extractMarkdownPlainText(body), maxLength, ellipsis);
 }
 
 export function getBlogPostExcerpt(post: BlogPost, maxLength = 150): string | undefined {

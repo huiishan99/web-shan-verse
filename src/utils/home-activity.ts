@@ -5,7 +5,7 @@ import {
   localizeString,
   type Locale,
 } from '../i18n/config';
-import { getBlogPostDisplayTitle, getBlogPostPath } from './blog';
+import { getBlogPostPath, getBlogPostSignalPreview } from './blog';
 
 type BlogPost = CollectionEntry<'blog'>;
 
@@ -209,7 +209,7 @@ export function buildHomepageActivityModel({
     displayDate: formatActivityDate(post.data.date, lang),
     dateSource: 'blog date',
     href: getBlogPostPath(post, lang),
-    title: getBlogPostDisplayTitle(post, lang),
+    title: getBlogPostSignalPreview(post, lang),
     type: 'blog',
   }));
 
