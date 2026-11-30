@@ -139,6 +139,7 @@ export interface ExperienceItem {
   website: string;
   role: LocalizedString;
   description?: LocalizedString;     // 可选：简短描述
+  descriptionLinks?: Record<string, string>;
   period: LocalizedString;
   logo?: string;            // 可选：公司 logo 路径
 }
@@ -157,6 +158,12 @@ export const experience: ExperienceItem[] = [
       en: "Lead product engineering for a sports IP registry and AI licensing platform. Collaborate with CTO An Vu (former NASA/JPL engineer and co-founder of Logseq, which raised $4.1M in seed funding), CEO Michael Fisk (former MGM and Sony Pictures executive), and CMO Guglielmo Cardente (worked with FC Barcelona’s scouting department).",
       zh: "负责体育数字权益登记与 AI 授权平台的产品工程。与 CTO An Vu（前 NASA/JPL 工程师、获 410 万美元种子融资的 Logseq 联合创始人）、CEO Michael Fisk（前米高梅及索尼影业营销高管）和 CMO Guglielmo Cardente（曾与巴塞罗那足球俱乐部球探部门合作）协作。",
       ja: "スポーツのデジタル権利登録とAI利用許諾のプラットフォーム開発を主導。CTOのAn Vu（元NASA/JPLエンジニア、410万米ドルのシード資金を調達したLogseqの共同創業者）、CEOのMichael Fisk（MGMとソニー・ピクチャーズの元マーケティング幹部）、CMOのGuglielmo Cardente（FCバルセロナのスカウト部門との協力経験）と協業。"
+    },
+    descriptionLinks: {
+      "An Vu": "https://www.linkedin.com/in/anoffvu",
+      Logseq: "https://logseq.com/",
+      "Michael Fisk": "https://www.linkedin.com/in/michaelfisk",
+      "Guglielmo Cardente": "https://it.linkedin.com/in/guglielmo-cardente",
     }
   },
   {

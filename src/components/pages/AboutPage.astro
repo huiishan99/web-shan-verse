@@ -28,6 +28,7 @@ interface TimelineEntry {
   role: LocalizedString;
   location?: LocalizedString;
   description?: LocalizedString;
+  descriptionLinks?: Record<string, string>;
   website?: string;
   period?: LocalizedString;
   logo?: string;
@@ -82,6 +83,14 @@ function getInstitutionMonogram(name: LocalizedString) {
     .map((word) => word[0])
     .join('')
     .toUpperCase();
+}
+
+function splitDescription(description: string, links?: Record<string, string>) {
+  const labels = Object.keys(links ?? {});
+  if (!labels.length) return [description];
+
+  const escapedLabels = labels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return description.split(new RegExp(`(${escapedLabels.join('|')})`));
 }
 ---
 
@@ -147,7 +156,17 @@ function getInstitutionMonogram(name: LocalizedString) {
                         <p class="timeline-role">{localizeString(item.role, lang)}</p>
                       </div>
                       {item.description && (
-                        <p class="timeline-desc timeline-entry-wide">{localizeString(item.description, lang)}</p>
+                        <p class="timeline-desc timeline-entry-wide">
+                          {splitDescription(localizeString(item.description, lang), item.descriptionLinks).map((text) => {
+                            const href = item.descriptionLinks && Object.hasOwn(item.descriptionLinks, text)
+                              ? item.descriptionLinks[text]
+                              : undefined;
+
+                            return href ? (
+                              <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>
+                            ) : text;
+                          })}
+                        </p>
                       )}
                       {item.period && (
                         <p class="timeline-date timeline-entry-wide">{localizeString(item.period, lang)}</p>
@@ -556,6 +575,17 @@ function getInstitutionMonogram(name: LocalizedString) {
     font-size: 0.95rem;
     font-family: var(--font-about-copy);
     margin-top: var(--space-xs);
+  }
+
+  .timeline-desc a {
+    color: var(--color-brass-light);
+    text-decoration: none;
+    text-underline-offset: 0.15em;
+  }
+
+  .timeline-desc a:hover,
+  .timeline-desc a:focus-visible {
+    text-decoration: underline;
   }
   
   .timeline-date {
