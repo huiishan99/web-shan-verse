@@ -1,11 +1,15 @@
 export interface Tilt {
   x: number;
   y: number;
+  bank: number;
 }
 
+const neutral: Tilt = { x: 0, y: 0, bank: 0 };
+
 function scaleTilt(sine: number) {
-  // Ignore about half a degree of hand tremor; reach full travel at ~18 degrees.
-  return Math.sign(sine) * Math.min(1, Math.max(0, Math.abs(sine) - 0.01) / 0.30);
+  // Give small tilts a clear response and smoothly level off at about 16°.
+  const travel = Math.min(1, Math.max(0, Math.abs(sine) - 0.01) / 0.27);
+  return Math.sign(sine) * travel * (2 - travel);
 }
 
 export function bindDeviceTilt(
@@ -29,7 +33,7 @@ export function bindDeviceTilt(
   let baseline: DOMMatrix | undefined;
   let hadHeading = false;
   let lastAngle = 0;
-  let lastTilt: Tilt = { x: 0, y: 0 };
+  let lastTilt = neutral;
 
   function onSample({ alpha, beta, gamma }: DeviceOrientationEvent) {
     if (beta === null || gamma === null || !Number.isFinite(beta) || !Number.isFinite(gamma)) return;
@@ -44,7 +48,7 @@ export function bindDeviceTilt(
       baseline = pose.inverse();
       lastAngle = angle;
       hadHeading = hasHeading;
-      lastTilt = { x: 0, y: 0 };
+      lastTilt = neutral;
       control.removeAttribute('aria-busy');
       control.setAttribute('aria-pressed', 'true');
       update(lastTilt);
@@ -56,9 +60,17 @@ export function bindDeviceTilt(
     const sin = Math.sin(degrees);
     const x = scaleTilt(relative.m31 * cos - relative.m32 * sin);
     const y = scaleTilt(-relative.m31 * sin - relative.m32 * cos);
-    const returningToRest = x === 0 && y === 0 && (lastTilt.x !== 0 || lastTilt.y !== 0);
-    if (!returningToRest && Math.abs(x - lastTilt.x) < 0.012 && Math.abs(y - lastTilt.y) < 0.012) return;
-    lastTilt = { x, y };
+    // Rolling the phone like a steering wheel leaves its screen normal unchanged.
+    // The skew of the screen-plane rotation measures that wrist motion in either orientation.
+    const bank = scaleTilt((relative.m12 - relative.m21) * 0.5);
+    const atRest = x === 0 && y === 0 && bank === 0;
+    if (atRest) {
+      if (lastTilt === neutral) return;
+      lastTilt = neutral;
+    } else {
+      if (Math.max(Math.abs(x - lastTilt.x), Math.abs(y - lastTilt.y), Math.abs(bank - lastTilt.bank)) < 0.012) return;
+      lastTilt = { x, y, bank };
+    }
     update(lastTilt);
   }
 
@@ -68,7 +80,7 @@ export function bindDeviceTilt(
     listening = active;
     baseline = undefined;
     if (active) {
-      update({ x: 0, y: 0 });
+      update(neutral);
       window.addEventListener('deviceorientation', onSample, { passive: true });
       timeout = window.setTimeout(() => disable(control.dataset.unavailable), 3000);
     } else {
@@ -120,7 +132,7 @@ export function bindDeviceTilt(
   const recenterOnRotation = () => {
     if (!listening) return;
     baseline = undefined;
-    update({ x: 0, y: 0 });
+    update(neutral);
   };
   if (screen.orientation) {
     screen.orientation.addEventListener('change', recenterOnRotation, { signal });

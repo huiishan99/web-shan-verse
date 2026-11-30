@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const phoneSize = { width: 390, height: 844 };
+test.use({ viewport: phoneSize, screen: phoneSize, isMobile: true, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', (route) => route.abort());
@@ -117,6 +118,68 @@ test('phone tilt calibrates at the current angle and recenters when switched off
     await expect.poll(() => planetPixels(page)).toBe(resting);
     await orient(60, 20);
     await expectAtRest();
+  } finally {
+    await sensor.detach();
+  }
+});
+
+test('a gentle tilt visibly shifts the planet and a wrist roll turns the rings', async ({ page, context }) => {
+  expect(await page.evaluate(() => screen.orientation.angle)).toBe(0);
+  await context.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
+  const sensor = await context.newCDPSession(page);
+  const orient = (alpha: number, beta: number, gamma: number) =>
+    sensor.send('DeviceOrientation.setDeviceOrientationOverride', { alpha, beta, gamma });
+  const toggle = page.locator('[data-ascii-tilt]');
+  const silhouette = () => page.locator('[data-ascii-artwork]').evaluate((art) => {
+    const canvas = art.parentElement!.querySelector('canvas')!;
+    const bounds = canvas.getBoundingClientRect();
+    const box = art.getBoundingClientRect();
+    const scale = canvas.width / bounds.width;
+    const image = canvas.getContext('2d')!.getImageData(
+      (box.x - bounds.x) * scale, (box.y - bounds.y) * scale, box.width * scale, box.height * scale,
+    );
+    // Bright ASCII ink gives the planet's center of mass and its long axis, excluding the faint backdrop.
+    let mass = 0;
+    let sumX = 0, sumY = 0;
+    let sumXX = 0, sumXY = 0, sumYY = 0;
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const alpha = image.data[(y * image.width + x) * 4 + 3];
+        if (alpha < 64) continue;
+        mass += alpha;
+        sumX += alpha * x;
+        sumY += alpha * y;
+        sumXX += alpha * x * x;
+        sumXY += alpha * x * y;
+        sumYY += alpha * y * y;
+      }
+    }
+    const centerX = sumX / mass;
+    const centerY = sumY / mass;
+    const varianceX = sumXX / mass - centerX ** 2;
+    const varianceY = sumYY / mass - centerY ** 2;
+    const covariance = sumXY / mass - centerX * centerY;
+    return { x: centerX / scale, degrees: Math.atan2(2 * covariance, varianceX - varianceY) * 90 / Math.PI };
+  });
+  try {
+    // With the phone held flat at calibration, gamma and alpha isolate tilt and in-plane roll.
+    await orient(0, 0, 0);
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    const rest = await silhouette();
+    await orient(0, 0, 8);
+    let previousX = rest.x;
+    await expect.poll(async () => {
+      const { x } = await silhouette();
+      const settledTravel = x === previousX ? x - rest.x : 0;
+      previousX = x;
+      return settledTravel;
+    }).toBeGreaterThan(10);
+    expect(previousX - rest.x).toBeLessThan(30);
+    await orient(0, 0, 0);
+    await expect.poll(() => silhouette()).toEqual(rest);
+    await orient(8, 0, 0);
+    await expect.poll(async () => Math.abs((await silhouette()).degrees - rest.degrees)).toBeGreaterThan(3);
   } finally {
     await sensor.detach();
   }

@@ -20,8 +20,10 @@ interface View {
   x: number;
   y: number;
   light: number;
+  // Camera travel in CSS pixels, before each layer's depth is applied.
   tiltX: number;
   tiltY: number;
+  bank: number;
 }
 
 const glyphs = ['.', ':', ':-', '-=;', '=~+', '+/x', '*xv', 'Xo0', '08O', '8#%', 'MW@', '@#%'];
@@ -197,7 +199,7 @@ function mountScene() {
   let planet: ReturnType<typeof makeSceneCells> | undefined;
   let centerX = 0;
   let centerY = 0;
-  let target: View = { x: 0, y: 0, light: 0, tiltX: 0, tiltY: 0 };
+  let target: View = { x: 0, y: 0, light: 0, tiltX: 0, tiltY: 0, bank: 0 };
   let view: View = { ...target };
   let width = 0;
   let height = 0;
@@ -216,16 +218,18 @@ function mountScene() {
     ctx.font = gridFont;
     let font = gridFont;
     const radiusSquared = focusRadius * focusRadius;
-    const moveX = view.tiltX * 5;
-    const moveY = view.tiltY * 3.5;
+    const moveX = view.tiltX;
+    const moveY = view.tiltY;
     const cx = centerX + limbDepth * moveX;
     const cy = centerY + limbDepth * moveY;
     const { radius, surface, nearRing, farRing } = planet;
     const tiltRadius = Math.max(radius, 40);
-    const angle = orbitAngle + (moveX * orbitCos + moveY * orbitSin) * 0.33 / tiltRadius;
+    const angle = orbitAngle + view.bank + (moveX * orbitCos + moveY * orbitSin) * 0.33 / tiltRadius;
     const pitch = orbitPitch + (-moveX * orbitSin + moveY * orbitCos) * 0.38 / tiltRadius;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
+    const bankCos = Math.cos(view.bank);
+    const bankSin = Math.sin(view.bank);
 
     function draw(cell: Cell, x: number, y: number) {
       const depth = cell.depth ?? 0;
@@ -279,7 +283,10 @@ function mountScene() {
     ctx.closePath();
     ctx.clip('evenodd');
     for (const cell of surface) {
-      draw(cell, centerX + cell.x + moveX * (cell.depth ?? 0), centerY + cell.y + moveY * (cell.depth ?? 0));
+      const depthFromLimb = (cell.depth ?? 0) - limbDepth;
+      const x = cell.x + moveX * depthFromLimb;
+      const y = cell.y + moveY * depthFromLimb;
+      draw(cell, cx + x * bankCos - y * bankSin, cy + x * bankSin + y * bankCos);
     }
     ctx.restore();
     drawRing(nearRing);
@@ -301,10 +308,12 @@ function mountScene() {
     view.light += (target.light - view.light) * depthTracking;
     view.tiltX += (target.tiltX - view.tiltX) * depthTracking;
     view.tiltY += (target.tiltY - view.tiltY) * depthTracking;
+    view.bank += (target.bank - view.bank) * depthTracking;
 
     const moving = Math.abs(target.light - view.light) > 0.008
-      || Math.abs(target.tiltX - view.tiltX) > 0.008
-      || Math.abs(target.tiltY - view.tiltY) > 0.008
+      || Math.abs(target.tiltX - view.tiltX) > 0.04
+      || Math.abs(target.tiltY - view.tiltY) > 0.028
+      || Math.abs(target.bank - view.bank) > 0.0003
       || (target.light > 0 && Math.hypot(target.x - view.x, target.y - view.y) > 0.3);
     if (moving) {
       previousFrame = now;
@@ -322,7 +331,7 @@ function mountScene() {
     cancelAnimationFrame(frame);
     frame = 0;
     previousFrame = 0;
-    target = { ...target, light: 0, tiltX: deviceTilt?.x ?? 0, tiltY: deviceTilt?.y ?? 0 };
+    target = { ...target, light: 0, tiltX: deviceTilt?.x ?? 0, tiltY: deviceTilt?.y ?? 0, bank: deviceTilt?.bank ?? 0 };
     view = { ...target };
   }
 
@@ -377,8 +386,9 @@ function mountScene() {
       x,
       y,
       light: 1,
-      tiltX: deviceTilt?.x ?? (clamp(x / width) * 2 - 1),
-      tiltY: deviceTilt?.y ?? (clamp(y / height) * 2 - 1),
+      tiltX: deviceTilt?.x ?? ((clamp(x / width) * 2 - 1) * 5),
+      tiltY: deviceTilt?.y ?? ((clamp(y / height) * 2 - 1) * 3.5),
+      bank: deviceTilt?.bank ?? 0,
     };
     if (!frame) frame = requestAnimationFrame(animate);
   }
@@ -417,10 +427,12 @@ function mountScene() {
   scene.addEventListener('pointercancel', releaseTouch, { signal, passive: true });
 
   bindDeviceTilt(artwork, motion, signal, (tilt, suspended) => {
-    // At full tilt the front ring moves about 7px, the planet about 4px.
-    deviceTilt = tilt && { x: tilt.x * 1.5, y: tilt.y * 1.5 };
+    // Scale with the artwork so the orbit has room to swing on narrow phones.
+    const travel = Math.min(44, (planet?.radius ?? 0) * 0.55);
+    deviceTilt = tilt && { x: tilt.x * travel, y: tilt.y * travel * 0.78, bank: tilt.bank * 0.13 };
     target.tiltX = deviceTilt?.x ?? 0;
     target.tiltY = deviceTilt?.y ?? 0;
+    target.bank = deviceTilt?.bank ?? 0;
     if (suspended || document.hidden) resetView();
     else if (!motion.matches) settle();
     else if (!signal.aborted && !frame) frame = requestAnimationFrame(animate);
