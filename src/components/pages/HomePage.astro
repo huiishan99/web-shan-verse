@@ -103,8 +103,10 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
       
       <aside class="hero-status">
         <div class="status-card">
-          <h3 class="status-title">{localizeString(currentStatus.title, lang)}</h3>
-          <div class="status-badge">{localizeString(currentStatus.badge, lang)}</div>
+          <div class="status-heading">
+            <h3 class="status-title">{localizeString(currentStatus.title, lang)}</h3>
+            <div class="status-badge">{localizeString(currentStatus.badge, lang)}</div>
+          </div>
           <ul class="status-list">
             {currentStatus.items.map((item) => (
               <li>
@@ -357,7 +359,7 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
   .hero {
     display: grid;
     gap: var(--space-lg);
-    padding: var(--space-lg) 0 var(--space-xl);
+    padding: var(--space-lg) 0;
   }
 
   .hero-greeting {
@@ -430,76 +432,64 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
   }
 
   .hero-status {
+    --status-heading-width: 12rem;
+    container-type: inline-size;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-md);
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
   }
   
   .status-card {
-    position: relative;
-    padding: var(--space-md) var(--space-lg);
-    background: rgba(13, 13, 18, 0.6);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border: 1px solid var(--color-border);
+    display: grid;
+    align-items: center;
+    gap: var(--space-md);
+    padding-block-end: 1.25rem;
   }
   
-  /* 星星装饰 */
-  .status-card::before,
-  .status-card::after {
-    content: '◈';
-    position: absolute;
-    color: var(--color-brass);
-    font-size: 0.75rem;
-    opacity: 0.6;
+  .status-heading {
+    display: grid;
+    gap: var(--space-xs);
   }
-  
-  .status-card::before {
-    top: -0.4rem;
-    left: -0.4rem;
-  }
-  
-  .status-card::after {
-    bottom: -0.4rem;
-    right: -0.4rem;
-  }
-  
+
   .status-title {
-    font-size: 0.85rem;
-    color: var(--color-brass);
+    margin: 0;
+  }
+
+  .status-title,
+  .section-kicker {
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 400;
     letter-spacing: 0.15em;
     text-transform: uppercase;
-    margin-bottom: var(--space-sm);
   }
   
   .status-badge {
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--color-brass-light);
-    letter-spacing: 0.05em;
-    margin-bottom: var(--space-sm);
-    padding-bottom: var(--space-sm);
-    border-bottom: 1px solid var(--color-border);
+    font-family: var(--font-editorial);
+    font-size: clamp(1.55rem, 3vw, 2rem);
+    font-weight: 600;
+    line-height: 1.15;
+    color: #efe2c8;
   }
   
   .status-list {
     list-style: none;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px var(--space-sm);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem 1.5rem;
   }
   
   .status-list li {
     display: flex;
     align-items: center;
     gap: var(--space-sm);
-    font-size: 0.85rem;
+    font-size: 0.94rem;
+    line-height: 1.5;
     color: var(--color-text-secondary);
   }
   
-  .status-list li svg {
-    color: var(--color-text-muted);
+  .status-list :global(svg) {
+    color: var(--color-brass-light);
     flex-shrink: 0;
   }
 
@@ -511,6 +501,19 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
 
   .status-list li a:hover {
     color: #d4af37;
+  }
+
+  @container (min-width: 34rem) {
+    .status-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container (min-width: 48rem) {
+    .status-card {
+      grid-template-columns: var(--status-heading-width) minmax(0, 1fr);
+      column-gap: var(--space-lg);
+    }
   }
 
   .activity {
@@ -528,11 +531,6 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
   }
 
   .section-kicker {
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
     margin-bottom: var(--space-xs);
   }
 
@@ -1080,10 +1078,6 @@ const buyMeACoffeeUrl = 'https://buymeacoffee.com/huiishan99w';
     .hero {
       gap: var(--space-lg);
       padding: 0.75rem 0 var(--space-lg);
-    }
-
-    .hero-status {
-      grid-template-columns: minmax(0, 1fr);
     }
 
     .activity {
