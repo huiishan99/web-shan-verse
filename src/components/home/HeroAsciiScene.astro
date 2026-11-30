@@ -1,8 +1,32 @@
+---
+import type { Locale } from '../../i18n/config';
+import { useTranslations } from '../../i18n/ui';
+
+interface Props {
+  lang: Locale;
+}
+
+const { home } = useTranslations(Astro.props.lang);
+---
+
 <div class="ascii-cover" data-hero-ascii>
   <div class="ascii-heading" data-ascii-heading>
     <slot name="heading" />
   </div>
-  <div class="ascii-artwork" aria-hidden="true" data-ascii-artwork></div>
+  <div class="ascii-artwork" data-ascii-artwork>
+    <div class="tilt-controls">
+      <span class="tilt-status" data-tilt-status role="status"></span>
+      <button
+        type="button"
+        class="tilt-toggle"
+        data-ascii-tilt
+        data-denied={home.tiltDenied}
+        data-unavailable={home.tiltUnavailable}
+        aria-pressed="false"
+        hidden
+      >{home.tiltView}</button>
+    </div>
+  </div>
   <div class="ascii-details">
     <slot name="details" />
   </div>
@@ -31,12 +55,67 @@
   }
 
   .ascii-artwork {
+    position: relative;
     grid-area: artwork;
     align-self: center;
     width: 100%;
     max-width: 690px;
     margin: 0 auto;
     aspect-ratio: 1.34;
+  }
+
+  .tilt-controls {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--color-text-secondary);
+    font: 0.75rem/1.4 var(--font-mono);
+    pointer-events: none;
+  }
+
+  .tilt-status {
+    text-align: end;
+    text-wrap: pretty;
+  }
+
+  .tilt-toggle:not([hidden]) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.4rem;
+    color: inherit;
+    font: inherit;
+    border: 0;
+    background: transparent;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .tilt-toggle::before {
+    content: '';
+    width: 0.48rem;
+    height: 0.8rem;
+    border: 1px solid currentColor;
+    border-bottom-width: 2px;
+    border-radius: 2px;
+    transform: rotate(-16deg);
+  }
+
+  .tilt-toggle[aria-pressed="true"] {
+    color: var(--color-brass-light);
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+  }
+
+  .tilt-toggle[aria-busy="true"]::before {
+    border-style: dotted;
+    color: var(--color-brass-light);
   }
 
   .ascii-details {

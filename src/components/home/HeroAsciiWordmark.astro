@@ -38,19 +38,55 @@ const words = [
 </h1>
 
 <script>
-  const canShine = matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)');
+  const canShine = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
 
   if (!customElements.get('ascii-scan-word')) {
     customElements.define('ascii-scan-word', class extends HTMLElement {
-      constructor() {
-        super();
-        this.addEventListener('pointermove', (event) => {
-          if (event.pointerType === 'touch' || !canShine.matches) return;
+      private listeners?: AbortController;
+      private touchRelease?: number;
+
+      connectedCallback() {
+        this.listeners = new AbortController();
+        const options = { passive: true, signal: this.listeners.signal };
+        const shine = (event: PointerEvent) => {
+          if (!event.isPrimary || !canShine.matches) return;
+          window.clearTimeout(this.touchRelease);
           this.style.setProperty('--shine-x', event.offsetX + 'px');
           this.style.setProperty('--shine-y', event.offsetY + 'px');
+          this.dataset.shineInput = event.pointerType;
           this.toggleAttribute('data-lit', true);
-        });
-        this.addEventListener('pointerleave', () => this.removeAttribute('data-lit'));
+        };
+        const release = (event: PointerEvent) => {
+          if (!event.isPrimary || this.dataset.shineInput !== event.pointerType) return;
+          if (event.pointerType === 'touch') {
+            window.clearTimeout(this.touchRelease);
+            this.touchRelease = window.setTimeout(() => this.removeAttribute('data-lit'), 260);
+          } else {
+            this.removeAttribute('data-lit');
+          }
+        };
+        this.addEventListener('pointerdown', shine, options);
+        this.addEventListener('pointermove', shine, options);
+        this.addEventListener('pointerleave', release, options);
+        this.addEventListener('pointercancel', release, options);
+        this.addEventListener('pointerup', (event) => {
+          if (event.pointerType === 'touch') release(event);
+        }, options);
+        canShine.addEventListener('change', () => this.resetShine(), options);
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) this.resetShine();
+        }, options);
+      }
+
+      disconnectedCallback() {
+        this.listeners?.abort();
+        this.resetShine();
+      }
+
+      private resetShine() {
+        window.clearTimeout(this.touchRelease);
+        this.removeAttribute('data-lit');
+        delete this.dataset.shineInput;
       }
     });
   }
@@ -88,7 +124,7 @@ const words = [
     pointer-events: none;
   }
 
-  @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .wordmark-word::after {
       content: attr(data-ink);
       position: absolute;
@@ -98,6 +134,9 @@ const words = [
       text-shadow: 0 0 0.22em #ffd497, 0 0 0.5em #d7a056;
       mask-image: radial-gradient(circle at var(--shine-x, 0px) var(--shine-y, 0px), black 0.5em, transparent 5em);
       opacity: 0;
+    }
+
+    .wordmark-word[data-shine-input]::after {
       transition: opacity 160ms ease-out;
     }
 

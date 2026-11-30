@@ -1,3 +1,5 @@
+import { bindDeviceTilt, type Tilt } from './hero-device-tilt';
+
 type Tone = 'ivory' | 'bronze' | 'blue' | 'violet';
 
 interface Shade {
@@ -36,7 +38,8 @@ const orbitPitch = 0.41;
 const innerRadius = 1.16;
 const outerRadius = 2.08;
 const limbDepth = 0.48;
-const motion = window.matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)');
+const motion = window.matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+const hover = window.matchMedia('(any-hover: hover) and (any-pointer: fine)');
 let currentScene: HTMLElement | null = null;
 
 function clamp(value: number) {
@@ -202,6 +205,9 @@ function mountScene() {
   let previousFrame = 0;
   let focusRadius = 80;
   let gridFont = '';
+  let touchId: number | null = null;
+  let afterglow = 0;
+  let deviceTilt: Tilt | null = null;
 
   function render() {
     if (!context || !planet) return;
@@ -282,6 +288,11 @@ function mountScene() {
 
   function animate(now: number) {
     frame = 0;
+    // Small sensor updates can arrive faster than the glyphs need repainting.
+    if (deviceTilt && !target.light && view.light < 0.008 && previousFrame && now - previousFrame < 32) {
+      frame = requestAnimationFrame(animate);
+      return;
+    }
     const elapsed = previousFrame ? Math.min(48, now - previousFrame) : 16;
     const tracking = 1 - Math.exp(-elapsed / 68);
     const depthTracking = 1 - Math.exp(-elapsed / 104);
@@ -305,12 +316,18 @@ function mountScene() {
     render();
   }
 
-  function settle() {
+  function resetView() {
+    window.clearTimeout(afterglow);
+    touchId = null;
     cancelAnimationFrame(frame);
     frame = 0;
     previousFrame = 0;
-    target = { ...target, light: 0, tiltX: 0, tiltY: 0 };
+    target = { ...target, light: 0, tiltX: deviceTilt?.x ?? 0, tiltY: deviceTilt?.y ?? 0 };
     view = { ...target };
+  }
+
+  function settle() {
+    resetView();
     render();
   }
 
@@ -348,38 +365,77 @@ function mountScene() {
   observer.observe(heading);
   document.fonts.addEventListener('loadingdone', prepareScene, { signal });
 
-  function trackPointer(event: PointerEvent) {
-    if (!scene) return;
-    if (!motion.matches || event.pointerType === 'touch' || !cells.length) return;
+  function illuminate(event: PointerEvent) {
+    if (!scene || !motion.matches || !cells.length) return;
+    window.clearTimeout(afterglow);
     const bounds = scene.getBoundingClientRect();
     const x = event.clientX - bounds.left;
-    const y = event.clientY - bounds.top;
-    if (target.light === 0 && view.light < 0.02) view = { ...view, x, y };
+    // Keep part of the lit area visible above the fingertip.
+    const y = event.clientY - bounds.top - (event.pointerType === 'touch' ? 16 : 0);
+    if (view.light < 0.02) view = { ...view, x, y };
     target = {
       x,
       y,
       light: 1,
-      tiltX: clamp(x / width) * 2 - 1,
-      tiltY: clamp(y / height) * 2 - 1,
+      tiltX: deviceTilt?.x ?? (clamp(x / width) * 2 - 1),
+      tiltY: deviceTilt?.y ?? (clamp(y / height) * 2 - 1),
     };
     if (!frame) frame = requestAnimationFrame(animate);
   }
 
-  scene.addEventListener('pointermove', trackPointer, { signal, passive: true });
-  scene.addEventListener('pointerleave', () => {
+  function fade() {
     if (!target.light) return;
-    target = { ...target, light: 0, tiltX: 0, tiltY: 0 };
+    target = { ...target, light: 0, tiltX: deviceTilt?.x ?? 0, tiltY: deviceTilt?.y ?? 0 };
     if (!frame) frame = requestAnimationFrame(animate);
-  }, { signal });
+  }
 
+  function releaseTouch(event: PointerEvent) {
+    if (event.pointerId !== touchId) return;
+    touchId = null;
+    // Native scrolling cancels the pointer. Finish the glint as the page moves.
+    target.x += 18 * orbitCos;
+    target.y += 18 * orbitSin;
+    if (!frame) frame = requestAnimationFrame(animate);
+    afterglow = window.setTimeout(fade, 280);
+  }
+
+  scene.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary || !motion.matches || !cells.length) return;
+    if (event.target instanceof Element && event.target.closest('a, button')) return;
+    touchId = event.pointerId;
+    illuminate(event);
+  }, { signal, passive: true });
+  scene.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch' ? event.pointerId === touchId : hover.matches && touchId === null) {
+      illuminate(event);
+    }
+  }, { signal, passive: true });
+  scene.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'touch' && touchId === null) fade();
+  }, { signal });
+  scene.addEventListener('pointerup', releaseTouch, { signal, passive: true });
+  scene.addEventListener('pointercancel', releaseTouch, { signal, passive: true });
+
+  bindDeviceTilt(artwork, motion, signal, (tilt, suspended) => {
+    // At full tilt the front ring moves about 7px, the planet about 4px.
+    deviceTilt = tilt && { x: tilt.x * 1.5, y: tilt.y * 1.5 };
+    target.tiltX = deviceTilt?.x ?? 0;
+    target.tiltY = deviceTilt?.y ?? 0;
+    if (suspended || document.hidden) resetView();
+    else if (!motion.matches) settle();
+    else if (!signal.aborted && !frame) frame = requestAnimationFrame(animate);
+  });
   motion.addEventListener('change', settle, { signal });
+  hover.addEventListener('change', settle, { signal });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) settle();
+    if (document.hidden) resetView();
+    else render();
   }, { signal });
 
   document.addEventListener('astro:before-swap', () => {
     listeners.abort();
     observer.disconnect();
+    window.clearTimeout(afterglow);
     cancelAnimationFrame(frame);
     currentScene = null;
   }, { signal, once: true });
