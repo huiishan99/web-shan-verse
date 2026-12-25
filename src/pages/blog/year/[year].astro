@@ -1,0 +1,17 @@
+---
+import BlogTaxonomyPage from '../../../components/pages/BlogTaxonomyPage.astro';
+import { getDefaultBlogTaxonomyStaticPaths, type BlogPost } from '../../../utils/blog';
+
+export async function getStaticPaths() {
+  return getDefaultBlogTaxonomyStaticPaths('year');
+}
+
+interface Props {
+  year: string;
+  posts: BlogPost[];
+}
+
+const { year, posts } = Astro.props;
+---
+
+<BlogTaxonomyPage kind="year" value={year} posts={posts} />

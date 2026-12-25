@@ -15,7 +15,7 @@ export {
 } from './blog-content';
 
 export type BlogPost = CollectionEntry<'blog'>;
-type BlogTaxonomyKind = 'category' | 'tag';
+export type BlogTaxonomyKind = 'category' | 'tag' | 'year';
 type LegacyBlogPostKind = 'article' | 'note' | 'reflection';
 export type BlogPostKind = 'article' | 'note';
 export type BlogIndexKind = 'all' | BlogPostKind;
@@ -330,11 +330,16 @@ export function getBlogTagPath(tag: string, locale: Locale): string {
   return localizePath(path, locale);
 }
 
+export function getBlogYearPath(year: string, locale: Locale): string {
+  return localizePath(`/blog/year/${year}`, locale);
+}
+
 export function getPostLanguageLabel(post: BlogPost): string | undefined {
   return post.data.lang ? localeNames[post.data.lang] : undefined;
 }
 
 function getPostTaxonomyValues(post: BlogPost, kind: BlogTaxonomyKind): string[] {
+  if (kind === 'year') return [String(post.data.date.getUTCFullYear())];
   return kind === 'category' ? post.data.categories || [] : post.data.tags || [];
 }
 
@@ -345,12 +350,10 @@ export function getBlogTaxonomyStaticPaths(
 ) {
   const visiblePosts = getBlogPostsForLocale(posts, locale);
   const values = [...new Set(visiblePosts.flatMap((post) => getPostTaxonomyValues(post, kind)))];
-  const paramName = kind === 'category' ? 'category' : 'tag';
-
   return values.map((value) => ({
-    params: { [paramName]: getTaxonomySlug(value) },
+    params: { [kind]: getTaxonomySlug(value) },
     props: {
-      [paramName]: value,
+      [kind]: value,
       posts: sortBlogPosts(
         visiblePosts.filter((post) => getPostTaxonomyValues(post, kind).includes(value))
       ),

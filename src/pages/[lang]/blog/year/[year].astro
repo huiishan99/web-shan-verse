@@ -1,0 +1,19 @@
+---
+import BlogTaxonomyPage from '../../../../components/pages/BlogTaxonomyPage.astro';
+import type { Locale } from '../../../../i18n/config';
+import { getLocalizedBlogTaxonomyStaticPaths, type BlogPost } from '../../../../utils/blog';
+
+export async function getStaticPaths() {
+  return getLocalizedBlogTaxonomyStaticPaths('year');
+}
+
+interface Props {
+  year: string;
+  posts: BlogPost[];
+  lang: Locale;
+}
+
+const { year, posts, lang } = Astro.props;
+---
+
+<BlogTaxonomyPage kind="year" value={year} posts={posts} lang={lang} />

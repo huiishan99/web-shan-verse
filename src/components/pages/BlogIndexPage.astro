@@ -1,973 +1,206 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { defaultLocale, type Locale } from '../../i18n/config';
+import Icon from '../Icon.astro';
+import { defaultLocale, localizeMonth, type Locale } from '../../i18n/config';
 import { useTranslations } from '../../i18n/ui';
 import {
   type BlogIndexKind,
-  blogPostsPerPage,
+  type BlogPost,
+  type BlogTaxonomyKind,
   getBlogIndexPagePath,
   getBlogCategoryPath,
-  getBlogCardExcerpt,
-  getBlogPostDisplayTitle,
   getBlogPageCount,
   getBlogPagePosts,
+  getBlogPostDisplayTitle,
   getBlogPostKind,
   getBlogPosts,
   getBlogPostsForIndexKind,
   getBlogPostsForLocale,
   getBlogPostPath,
   getBlogTagPath,
+  getBlogYearPath,
   getInformativeBlogCategories,
   getInformativeBlogTags,
+  getPostSlug,
   sortBlogPosts,
 } from '../../utils/blog';
+import { getJournalNotePreview } from '../../utils/markdown';
+import '../../styles/blog-journal.css';
 
 interface Props {
   lang?: Locale;
   currentPage?: number;
   activeKind?: BlogIndexKind;
+  selection?: { kind: BlogTaxonomyKind; value: string; posts: BlogPost[] };
 }
 
-type PaginationItem =
-  | { type: 'page'; page: number; href: string; isCurrent: boolean }
-  | { type: 'gap'; key: string };
+const { lang = defaultLocale, currentPage = 1, activeKind = 'all', selection } = Astro.props;
+const { blog: labels } = useTranslations(lang);
+const posts = sortBlogPosts(getBlogPostsForLocale(await getBlogPosts(), lang));
+const filtered = selection?.posts ?? getBlogPostsForIndexKind(posts, activeKind);
+const root = getBlogIndexPagePath(1, lang);
 
-const { lang = defaultLocale, currentPage: requestedPage = 1, activeKind = 'all' } = Astro.props;
-const t = useTranslations(lang);
-const dateLocale: Record<Locale, string> = {
-  en: 'en-US',
-  zh: 'zh-CN',
-  ja: 'ja-JP',
-};
-
-// 从 content collection 获取博客文章
-const visiblePosts = getBlogPostsForLocale(await getBlogPosts(), lang);
-
-// 按日期排序（最新在前）
-const sortedPosts = sortBlogPosts(visiblePosts);
-const filteredPosts = getBlogPostsForIndexKind(sortedPosts, activeKind);
-const totalPages = getBlogPageCount(filteredPosts);
-const currentPage = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
-const pagePosts = getBlogPagePosts(filteredPosts, currentPage, blogPostsPerPage);
-const totalPostCount = filteredPosts.length;
-const pageStart = totalPostCount === 0 ? 0 : (currentPage - 1) * blogPostsPerPage + 1;
-const pageEnd = Math.min(currentPage * blogPostsPerPage, totalPostCount);
-const allPostCount = sortedPosts.length;
-const articleCount = sortedPosts.filter((post) => getBlogPostKind(post) === 'article').length;
-const noteCount = sortedPosts.filter((post) => getBlogPostKind(post) === 'note').length;
-const postKindFilters = [
-  { kind: 'all', label: t.blog.allPosts, count: allPostCount },
-  { kind: 'article', label: t.blog.articlesLabel, count: articleCount },
-  { kind: 'note', label: t.blog.notesLabel, count: noteCount },
+// The journal is continuous. Bookmarked /page/N/ URLs still show their original slice.
+const paged = currentPage > 1;
+const currentKind = selection || paged ? 'true' : 'page';
+const entries = paged ? getBlogPagePosts(filtered, currentPage) : filtered;
+const pageCount = getBlogPageCount(filtered);
+const pageSummary = labels.paginationSummary
+  .replace('{current}', String(currentPage))
+  .replace('{total}', String(pageCount));
+const filters = [
+  { kind: 'all', label: labels.allPosts },
+  { kind: 'note', label: labels.notesLabel },
+  { kind: 'article', label: labels.articlesLabel },
 ] as const;
 
-// 收集所有分类和标签
-const allCategories = [...new Set(visiblePosts.flatMap(post => getInformativeBlogCategories(post)))];
-const allTags = [...new Set(visiblePosts.flatMap(post => getInformativeBlogTags(post)))];
+const indexGroups = [
+  {
+    kind: 'year',
+    label: labels.years,
+    values: new Set(posts.map(post => String(post.data.date.getUTCFullYear()))),
+    path: getBlogYearPath,
+  },
+  {
+    kind: 'category',
+    label: labels.categories,
+    values: new Set(posts.flatMap(getInformativeBlogCategories)),
+    path: getBlogCategoryPath,
+  },
+  {
+    kind: 'tag',
+    label: labels.tags,
+    values: new Set(posts.flatMap(getInformativeBlogTags)),
+    path: getBlogTagPath,
+  },
+] as const;
+const selectionLabel = indexGroups.find(group => group.kind === selection?.kind)?.label;
+const title = selection
+  ? `${selectionLabel}: ${selection.kind === 'tag' ? '#' : ''}${selection.value}`
+  : paged ? `${labels.title} ${pageSummary}` : labels.title;
 
-// 格式化日期的辅助函数
-function formatDate(date: Date) {
-  return date.toLocaleDateString(dateLocale[lang], {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  });
+// Publication dates are calendar days. Keep the text and month boundaries in UTC.
+const monthName = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' });
+const fullDate = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' });
+const mobileDate = lang === 'en'
+  ? new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', year: 'numeric', timeZone: 'UTC' })
+  : fullDate;
+const months = new Map<string, BlogPost[]>();
+for (const post of entries) {
+  const key = post.data.date.toISOString().slice(0, 7);
+  const group = months.get(key) ?? [];
+  group.push(post);
+  months.set(key, group);
 }
-
-function getCardExcerpt(post: (typeof sortedPosts)[number]) {
-  return getBlogCardExcerpt(post, lang);
-}
-
-function getPaginationItems(): PaginationItem[] {
-  const visiblePages = new Set(
-    [1, totalPages, currentPage - 1, currentPage, currentPage + 1].filter(
-      (page) => page >= 1 && page <= totalPages
-    )
-  );
-  const orderedPages = [...visiblePages].sort((a, b) => a - b);
-
-  return orderedPages.flatMap((page, index) => {
-    const previousPage = orderedPages[index - 1];
-    const items: PaginationItem[] = [];
-
-    if (previousPage && page - previousPage > 1) {
-      items.push({ type: 'gap', key: `${previousPage}-${page}` });
-    }
-
-    items.push({
-      type: 'page',
-      page,
-      href: getBlogIndexPagePath(page, lang, activeKind),
-      isCurrent: page === currentPage,
-    });
-
-    return items;
-  });
-}
-
-const paginationItems = getPaginationItems();
-const paginationSummary = t.blog.paginationSummary
-  .replace('{current}', String(currentPage))
-  .replace('{total}', String(totalPages));
-const paginationRange = t.blog.paginationRange
-  .replace('{start}', String(pageStart))
-  .replace('{end}', String(pageEnd))
-  .replace('{total}', String(totalPostCount));
-const pageTitle = currentPage === 1 ? t.blog.title : `${t.blog.title} ${paginationSummary}`;
-const previousPagePath = currentPage > 1
-  ? getBlogIndexPagePath(currentPage - 1, lang, activeKind)
-  : undefined;
-const nextPagePath = currentPage < totalPages
-  ? getBlogIndexPagePath(currentPage + 1, lang, activeKind)
-  : undefined;
-const topPaginationLabel = `${t.blog.paginationLabel} (${t.blog.paginationTop})`;
-const bottomPaginationLabel = `${t.blog.paginationLabel} (${t.blog.paginationBottom})`;
 ---
 
-<BaseLayout title={pageTitle} lang={lang}>
-  <div class="container">
-    <header class="page-header">
-      <h1>{t.blog.title}</h1>
-      <p class="subtitle">{t.blog.subtitle}</p>
-      <div class="kind-filters" aria-label={t.blog.title}>
-        {postKindFilters.map((filter) => (
-          <a
-            href={getBlogIndexPagePath(1, lang, filter.kind)}
-            class:list={['kind-filter', { 'is-active': filter.kind === activeKind }]}
-            data-kind-filter={filter.kind}
-            data-astro-reload
-            aria-current={filter.kind === activeKind ? 'page' : undefined}
-          >
-            <span>{filter.label}</span>
-            <span class="kind-count">{filter.count}</span>
+<BaseLayout title={title} lang={lang}>
+  <div class="container journal" data-journal lang={lang}>
+    <header class="j-head" id="journal-top">
+      <h1>{labels.title}</h1>
+      <nav class="j-tabs" aria-label={labels.title}>
+        {filters.map(({ kind, label }) => (
+          <a href={getBlogIndexPagePath(1, lang, kind)}
+            data-kind-filter={kind}
+            aria-current={kind === activeKind ? currentKind : undefined}>
+            {label}<sup>{getBlogPostsForIndexKind(posts, kind).length}</sup>
           </a>
         ))}
-      </div>
-      {totalPostCount > 0 && (
-        <p class="page-range">{paginationRange}</p>
-      )}
-      {totalPages > 1 && (
-        <nav class="pagination pagination--top" aria-label={topPaginationLabel}>
-          <p class="pagination-summary">{paginationSummary}</p>
-          <div class="pagination-controls">
-            {previousPagePath ? (
-              <a href={previousPagePath} class="pagination-link pagination-step" rel="prev">
-                <span aria-hidden="true">←</span>
-                <span>{t.blog.paginationPrevious}</span>
-              </a>
-            ) : (
-              <span class="pagination-link pagination-step is-disabled" aria-disabled="true">
-                <span aria-hidden="true">←</span>
-                <span>{t.blog.paginationPrevious}</span>
-              </span>
-            )}
-
-            {paginationItems.map((item) => (
-              item.type === 'gap' ? (
-                <span class="pagination-gap" aria-hidden="true">...</span>
-              ) : (
-                <a
-                  href={item.href}
-                  class:list={['pagination-link', 'pagination-number', { 'is-active': item.isCurrent }]}
-                  aria-label={
-                    item.isCurrent
-                      ? `${t.blog.paginationCurrentPage}: ${item.page}`
-                      : `${t.blog.paginationPage} ${item.page}`
-                  }
-                  aria-current={item.isCurrent ? 'page' : undefined}
-                >
-                  {item.page}
-                </a>
-              )
-            ))}
-
-            {nextPagePath ? (
-              <a href={nextPagePath} class="pagination-link pagination-step" rel="next">
-                <span>{t.blog.paginationNext}</span>
-                <span aria-hidden="true">→</span>
-              </a>
-            ) : (
-              <span class="pagination-link pagination-step is-disabled" aria-disabled="true">
-                <span>{t.blog.paginationNext}</span>
-                <span aria-hidden="true">→</span>
-              </span>
-            )}
-          </div>
-        </nav>
-      )}
-    </header>
-    
-    <div class="blog-layout" data-locale={lang}>
-      <div class="posts-list">
-        {pagePosts.map((post) => {
-          const postKind = getBlogPostKind(post);
-          const cardExcerpt = getCardExcerpt(post);
-          const cardCategory = getInformativeBlogCategories(post)[0];
-          const cardTags = getInformativeBlogTags(post);
-          const visibleCardTags = cardTags.slice(0, 3);
-          const hiddenTagCount = cardTags.length - visibleCardTags.length;
-          const showCardTitle = postKind === 'article';
-
-          return (
-            <article
-              class:list={['post-card', `post-card--${postKind}`]}
-              data-href={getBlogPostPath(post, lang)}
-              data-kind={postKind}
-            >
-              <div class="post-meta">
-                <time class="post-date" datetime={post.data.date.toISOString()}>
-                  {formatDate(post.data.date)}
-                </time>
-                {cardCategory && (
-                  <a href={getBlogCategoryPath(cardCategory, lang)}
-                     class="post-category">
-                    {cardCategory}
+      </nav>
+      <details class="j-index">
+        <summary>
+          <Icon name="layers" size={17} />
+          <span>{labels.index}</span>
+          <Icon name="chevronDown" size={14} />
+        </summary>
+        <div class="j-indexpanel">
+          {indexGroups.map(({ kind, label, values, path }) => values.size > 0 && (
+            <section>
+              <h3>{label}</h3>
+              <div>
+                {[...values].map((value) => (
+                  <a href={path(value, lang)}
+                    aria-current={selection?.kind === kind && selection.value === value ? 'page' : undefined}>
+                    {value}
                   </a>
-                )}
-                {post.data.draft && (
-                  <span class="draft-badge">{t.blog.draft}</span>
-                )}
-                {post.data.deprecated && (
-                  <span class="deprecated-badge">{t.blog.deprecated}</span>
-                )}
+                ))}
               </div>
-              {showCardTitle && (
-                <h2 class="post-title">{getBlogPostDisplayTitle(post, lang)}</h2>
-              )}
-              {cardExcerpt && (
-                <p class="post-excerpt">{cardExcerpt}</p>
-              )}
-              {visibleCardTags.length > 0 && (
-                <div class="post-tags">
-                  {visibleCardTags.map((tag: string) => (
-                    <a href={getBlogTagPath(tag, lang)}
-                       class="tag-in-card">
-                      #{tag}
-                    </a>
-                  ))}
-                  {hiddenTagCount > 0 && (
-                    <span class="tag-more">+{hiddenTagCount}</span>
-                  )}
-                </div>
-              )}
-            </article>
-          );
-        })}
-        
-        {pagePosts.length === 0 && (
-          <p class="no-posts">{t.blog.noPosts}</p>
-        )}
-        {pagePosts.length > 0 && (
-          <p class="no-posts no-posts--filtered" data-kind-empty hidden>{t.blog.noPostsForKind}</p>
-        )}
-      </div>
-      
-      <aside class="blog-sidebar">
-        <div class="sidebar-section gear-border">
-          <h3>{t.blog.categories}</h3>
-          <ul class="category-list">
-            {allCategories.map((category) => (
-              <li>
-                <a href={getBlogCategoryPath(category, lang)} class="category-link">
-                  {category}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-        
-        <div class="sidebar-section gear-border">
-          <h3>{t.blog.tags}</h3>
-          <div class="tag-cloud">
-            {allTags.map((tag) => (
-              <a href={getBlogTagPath(tag, lang)} class="tag-link">
-                #{tag}
-              </a>
-            ))}
-          </div>
-        </div>
-      </aside>
-    </div>
-    {totalPages > 1 && (
-      <nav class="pagination pagination--bottom" aria-label={bottomPaginationLabel}>
-        <p class="pagination-summary">{paginationSummary}</p>
-        <div class="pagination-controls">
-          {previousPagePath ? (
-            <a href={previousPagePath} class="pagination-link pagination-step" rel="prev">
-              <span aria-hidden="true">←</span>
-              <span>{t.blog.paginationPrevious}</span>
-            </a>
-          ) : (
-            <span class="pagination-link pagination-step is-disabled" aria-disabled="true">
-              <span aria-hidden="true">←</span>
-              <span>{t.blog.paginationPrevious}</span>
-            </span>
-          )}
-
-          {paginationItems.map((item) => (
-            item.type === 'gap' ? (
-              <span class="pagination-gap" aria-hidden="true">...</span>
-            ) : (
-              <a
-                href={item.href}
-                class:list={['pagination-link', 'pagination-number', { 'is-active': item.isCurrent }]}
-                aria-label={
-                  item.isCurrent
-                    ? `${t.blog.paginationCurrentPage}: ${item.page}`
-                    : `${t.blog.paginationPage} ${item.page}`
-                }
-                aria-current={item.isCurrent ? 'page' : undefined}
-              >
-                {item.page}
-              </a>
-            )
+            </section>
           ))}
-
-          {nextPagePath ? (
-            <a href={nextPagePath} class="pagination-link pagination-step" rel="next">
-              <span>{t.blog.paginationNext}</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          ) : (
-            <span class="pagination-link pagination-step is-disabled" aria-disabled="true">
-              <span>{t.blog.paginationNext}</span>
-              <span aria-hidden="true">→</span>
-            </span>
-          )}
         </div>
+      </details>
+    </header>
+
+    {selection && (
+      <div class="j-tag">
+        <span>{selectionLabel}</span>
+        <a href={root} aria-label={`${labels.clearFilter} · ${selection.value}`}>{selection.value}<Icon name="x" size={16} /></a>
+      </div>
+    )}
+
+    <div class="j-feed">
+      {[...months].map(([month, items]) => (
+        <section class="j-group" aria-labelledby={`month-${month}`}>
+          <h2 class="j-date" id={`month-${month}`}>
+            <span class="j-month">{localizeMonth(monthName.format(items[0].data.date), lang)}</span>
+            <span class="j-year">{month.slice(0, 4)}</span>
+          </h2>
+          <div class="j-group-items">
+            {items.map(post => {
+              const { date, description, draft, deprecated } = post.data;
+              const day = date.toISOString().slice(0, 10);
+              const note = getBlogPostKind(post) === 'note';
+              const preview = note ? getJournalNotePreview(post.body ?? '', lang) : undefined;
+              const paragraphs = preview?.paragraphs.length ? preview.paragraphs : description ? [description] : [];
+              return (
+                <article class:list={['j-entry', { 'j-feature': !note, 'j-short': preview?.complete }]}
+                  id={`entry-${getPostSlug(post)}`}>
+                  <a href={getBlogPostPath(post, lang)} class="j-entry-link">
+                    <time datetime={day} aria-label={fullDate.format(date)}>
+                      <span class="j-day">{day.slice(-2)}</span>
+                      <span class="j-full-date">{mobileDate.format(date)}</span>
+                    </time>
+                    <span class="j-star" aria-hidden="true">
+                      <svg viewBox="-10 -10 20 20" width="20" height="20">
+                        <path d="M0,-9Q1,-1 8,0Q1,1 0,9Q-1,1 -8,0Q-1,-1 0,-9" fill="currentColor" />
+                        <circle fill="#fff8e0" r="1.65" />
+                      </svg>
+                    </span>
+                    <div class="j-writing">
+                      {draft && <small>{labels.draft}</small>}
+                      {deprecated && <small>{labels.deprecated}</small>}
+                      {!note && <h3 class="post-title">{getBlogPostDisplayTitle(post, lang)}</h3>}
+                      {paragraphs.map(paragraph => <p class="post-excerpt">{paragraph}</p>)}
+                    </div>
+                    <span class="j-read">
+                      <span class="visually-hidden">{labels.readEntry}</span>
+                      <Icon name="arrowRight" size={19} />
+                    </span>
+                  </a>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {!entries.length && <p>{posts.length ? labels.noPostsForKind : labels.noPosts}</p>}
+    </div>
+
+    {paged && (
+      <nav class="j-pager" aria-label={labels.paginationLabel}>
+        <a href={getBlogIndexPagePath(currentPage - 1, lang, activeKind)} rel="prev">{labels.paginationPrevious}</a>
+        <span>{pageSummary}</span>
+        {currentPage < pageCount && (
+          <a href={getBlogIndexPagePath(currentPage + 1, lang, activeKind)} rel="next">{labels.paginationNext}</a>
+        )}
       </nav>
     )}
+    <div class="j-bottom">
+      <a href="#journal-top"><Icon name="arrowRight" size={16} />{labels.backToTop}</a>
+    </div>
   </div>
 </BaseLayout>
 
-<style>
-  .page-header {
-    text-align: center;
-    margin-bottom: var(--space-xl);
-  }
-  
-  .subtitle {
-    color: var(--color-text-secondary);
-    font-style: italic;
-    margin-top: var(--space-sm);
-  }
-
-  .kind-filters {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    margin-top: var(--space-lg);
-    padding: 0.25rem;
-    border: 1px solid var(--surface-border);
-    border-radius: 6px;
-    background: rgba(10, 10, 15, 0.52);
-    box-shadow: var(--surface-shadow);
-    backdrop-filter: blur(var(--surface-blur));
-    -webkit-backdrop-filter: blur(var(--surface-blur));
-  }
-
-  .kind-filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-height: 2.35rem;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-family: var(--font-body);
-    font-size: 0.98rem;
-    text-decoration: none;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .kind-filter:hover,
-  .kind-filter.is-active {
-    color: var(--color-accent-gold);
-    border-color: rgba(201, 162, 39, 0.32);
-    background: rgba(201, 162, 39, 0.1);
-  }
-
-  .kind-count {
-    min-width: 1.5rem;
-    padding: 0 0.35rem;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.055);
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  .kind-filter.is-active .kind-count {
-    color: var(--color-accent-gold);
-    background: rgba(201, 162, 39, 0.14);
-  }
-
-  .page-range {
-    margin-top: var(--space-md);
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.88rem;
-  }
-  
-  .blog-layout {
-    display: grid;
-    grid-template-columns: 1fr 280px;
-    gap: var(--space-xl);
-    align-items: start;
-  }
-  
-  .posts-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-lg);
-  }
-  
-  .post-card {
-    background: var(--surface-glass);
-    border: 1px solid var(--surface-border);
-    border-radius: var(--surface-radius);
-    padding: var(--space-lg);
-    transition: all 0.3s ease;
-    box-shadow: var(--surface-shadow);
-    backdrop-filter: blur(var(--surface-blur));
-    -webkit-backdrop-filter: blur(var(--surface-blur));
-    cursor: pointer;
-  }
-  
-  .post-card:hover {
-    background: var(--surface-glass-hover);
-    border-color: var(--surface-border-hover);
-    box-shadow: var(--surface-shadow-hover);
-    transform: translateY(-2px);
-  }
-
-  .post-card--note {
-    background:
-      linear-gradient(180deg, rgba(30, 28, 35, 0.68), rgba(12, 12, 18, 0.46)),
-      rgba(14, 14, 20, 0.48);
-  }
-
-  .post-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-md);
-    margin-bottom: var(--space-sm);
-  }
-  
-  .post-date {
-    font-family: var(--font-mono);
-    font-size: 0.9rem;
-    color: var(--color-text-muted);
-  }
-
-  .post-category {
-    font-size: 0.85rem;
-    color: var(--color-brass);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-  
-  .post-category:hover {
-    color: var(--color-accent-gold);
-  }
-  
-  .draft-badge {
-    background: rgba(255, 100, 100, 0.2);
-    color: #ff9999;
-    padding: 0.15rem 0.5rem;
-    border-radius: 3px;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  
-  .deprecated-badge {
-    background: rgba(255, 160, 60, 0.2);
-    color: #ffa03c;
-    padding: 0.15rem 0.5rem;
-    border-radius: 3px;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  
-  .post-title {
-    font-size: 1.35rem;
-    font-family: var(--font-body);
-    font-weight: 600;
-    margin-bottom: var(--space-sm);
-    color: var(--color-text-primary);
-    transition: color 0.2s ease;
-  }
-  
-  .post-card:hover .post-title {
-    color: var(--color-accent-gold);
-  }
-
-  .post-excerpt {
-    color: var(--color-text-secondary);
-    font-size: 1rem;
-    line-height: 1.7;
-    margin-bottom: var(--space-md);
-  }
-
-  .blog-layout[data-locale='zh'] .post-excerpt {
-    font-family: var(--font-blog-copy);
-  }
-
-  .post-card--note .post-excerpt {
-    color: rgba(245, 245, 245, 0.84);
-    font-size: 1.08rem;
-    line-height: 1.85;
-    margin-top: 0.1rem;
-  }
-  
-  .post-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-xs);
-  }
-  
-  .post-tags .tag {
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-  }
-  
-  .tag-in-card {
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-    text-decoration: none;
-    padding: 0.15rem 0.4rem;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.025);
-    transition: all 0.2s ease;
-  }
-  
-  .tag-in-card:hover {
-    color: var(--color-accent-gold);
-    border-color: var(--color-accent-gold);
-    background: rgba(201, 162, 39, 0.1);
-  }
-
-  .tag-more {
-    align-self: center;
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-  }
-  
-  .no-posts {
-    color: var(--color-text-muted);
-    text-align: center;
-    padding: var(--space-xl);
-    font-style: italic;
-  }
-
-  .no-posts[hidden] {
-    display: none;
-  }
-
-  .pagination {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.6rem;
-    margin-top: var(--space-sm);
-    padding-top: var(--space-md);
-  }
-
-  .pagination--top {
-    max-width: 42rem;
-    margin: var(--space-md) auto 0;
-    padding-top: var(--space-sm);
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
-  .pagination--top .pagination-summary {
-    font-size: 0.78rem;
-  }
-
-  .pagination--top .pagination-link,
-  .pagination--top .pagination-gap {
-    min-width: 2.1rem;
-    min-height: 2.1rem;
-    font-size: 0.78rem;
-  }
-
-  .pagination--top .pagination-step {
-    min-width: 4.25rem;
-    padding: 0 0.58rem;
-  }
-
-  .pagination--bottom {
-    max-width: 42rem;
-    margin: var(--space-lg) auto 0;
-  }
-
-  .pagination-summary {
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.86rem;
-    text-align: center;
-  }
-
-  .pagination-controls {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    justify-content: center;
-  }
-
-  .pagination-link,
-  .pagination-gap {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.35rem;
-    min-height: 2.35rem;
-    border-radius: 4px;
-    font-family: var(--font-mono);
-    font-size: 0.9rem;
-  }
-
-  .pagination-link {
-    gap: 0.35rem;
-    border: 1px solid var(--surface-border);
-    background: rgba(10, 10, 15, 0.48);
-    color: var(--color-text-secondary);
-    text-decoration: none;
-    transition: all 0.2s ease;
-  }
-
-  .pagination-link:hover,
-  .pagination-link.is-active {
-    color: var(--color-accent-gold);
-    border-color: rgba(201, 162, 39, 0.38);
-    background: rgba(201, 162, 39, 0.1);
-  }
-
-  .pagination-link.is-active {
-    cursor: default;
-  }
-
-  .pagination-link.is-disabled {
-    color: var(--color-text-muted);
-    opacity: 0.45;
-    pointer-events: none;
-  }
-
-  .pagination-step {
-    min-width: 4.85rem;
-    padding: 0 0.7rem;
-  }
-
-  .pagination-gap {
-    color: var(--color-text-muted);
-  }
-  
-  /* Sidebar */
-  .blog-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-lg);
-    position: sticky;
-    top: 100px;
-  }
-  
-  .sidebar-section {
-    padding: var(--space-md);
-  }
-  
-  .sidebar-section h3 {
-    font-size: 1rem;
-    color: var(--color-brass);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    margin-bottom: var(--space-md);
-  }
-  
-  .category-list {
-    list-style: none;
-  }
-  
-  .category-list li {
-    margin-bottom: var(--space-xs);
-  }
-  
-  .category-link {
-    color: var(--color-text-secondary);
-    font-size: 0.9rem;
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-  
-  .category-link:hover {
-    color: var(--color-accent-gold);
-  }
-  
-  .tag-cloud {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-xs);
-    max-height: 9rem;
-    overflow-y: auto;
-    padding-right: 0.15rem;
-    scrollbar-color: rgba(201, 162, 39, 0.46) rgba(255, 255, 255, 0.05);
-    scrollbar-width: thin;
-  }
-
-  .tag-cloud::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  .tag-cloud::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.04);
-  }
-
-  .tag-cloud::-webkit-scrollbar-thumb {
-    background: rgba(201, 162, 39, 0.42);
-    border-radius: 999px;
-  }
-  
-  .tag-link {
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-    text-decoration: none;
-    padding: 0.2rem 0.5rem;
-    border: 1px solid rgba(255, 255, 255, 0.075);
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.03);
-    transition: all 0.2s ease;
-  }
-  
-  .tag-link:hover {
-    border-color: var(--color-accent-gold);
-    color: var(--color-accent-gold);
-    background: rgba(201, 162, 39, 0.1);
-  }
-  
-  @media (max-width: 900px) {
-    .blog-layout {
-      grid-template-columns: 1fr;
-      gap: var(--space-lg);
-    }
-
-    .posts-list {
-      gap: var(--space-md);
-    }
-    
-    .blog-sidebar {
-      position: static;
-      flex-direction: row;
-      flex-wrap: wrap;
-    }
-    
-    .sidebar-section {
-      flex: 1;
-      min-width: 200px;
-    }
-  }
-
-  @media (max-width: 600px) {
-    .container > .page-header {
-      margin-bottom: var(--space-lg);
-    }
-
-    .container > .page-header .subtitle {
-      margin-top: 0.4rem;
-      font-size: 0.92rem;
-      line-height: 1.45;
-    }
-
-    .container > .page-header .kind-filters {
-      display: flex;
-      width: 100%;
-      margin-top: 0.85rem;
-      padding: 0.18rem;
-      overflow-x: auto;
-      border-radius: 5px;
-    }
-
-    .container > .page-header .kind-filter {
-      flex: 1;
-      justify-content: center;
-      min-width: max-content;
-      min-height: 2rem;
-      padding: 0.26rem 0.52rem;
-      font-size: 0.86rem;
-      gap: 0.32rem;
-    }
-
-    .container > .page-header .kind-count {
-      min-width: 1.25rem;
-      padding: 0 0.28rem;
-      font-size: 0.66rem;
-      line-height: 1.35;
-    }
-
-    .container > .page-header .page-range {
-      margin-top: 0.65rem;
-      font-size: 0.72rem;
-    }
-
-    .blog-layout .posts-list {
-      gap: 0.8rem;
-    }
-
-    .blog-layout .post-card {
-      padding: 0.85rem;
-      border-radius: 7px;
-    }
-
-    .blog-layout .post-meta {
-      align-items: center;
-      flex-direction: row;
-      gap: 0.28rem 0.55rem;
-      margin-bottom: 0.5rem;
-    }
-
-    .blog-layout .post-date {
-      font-size: 0.74rem;
-    }
-
-    .blog-layout .post-category {
-      font-size: 0.68rem;
-      letter-spacing: 0.045em;
-    }
-
-    .blog-layout .draft-badge,
-    .blog-layout .deprecated-badge {
-      padding: 0.12rem 0.36rem;
-      font-size: 0.62rem;
-    }
-
-    .blog-layout .post-title {
-      font-size: 1.1rem;
-      line-height: 1.25;
-      margin-bottom: 0.45rem;
-    }
-
-    .blog-layout .post-excerpt {
-      display: -webkit-box;
-      margin-bottom: 0.65rem;
-      overflow: hidden;
-      font-size: 0.9rem;
-      line-height: 1.5;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
-    }
-
-    .blog-layout .post-card--note .post-excerpt {
-      font-size: 0.92rem;
-      line-height: 1.52;
-      margin-top: 0;
-    }
-
-    .blog-layout .post-tags {
-      gap: 0.25rem;
-    }
-
-    .blog-layout .tag-in-card {
-      padding: 0.12rem 0.32rem;
-      border-radius: 3px;
-      font-size: 0.68rem;
-    }
-
-    .blog-layout .tag-more {
-      font-size: 0.68rem;
-    }
-
-    .blog-layout .blog-sidebar {
-      gap: 0.75rem;
-    }
-
-    .blog-layout .sidebar-section {
-      min-width: 0;
-      padding: 0.8rem;
-      border-radius: 7px;
-    }
-
-    .blog-layout .sidebar-section h3 {
-      margin-bottom: 0.65rem;
-      font-size: 0.75rem;
-      letter-spacing: 0.08em;
-    }
-
-    .blog-layout .category-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.3rem;
-    }
-
-    .blog-layout .category-list li {
-      margin-bottom: 0;
-    }
-
-    .blog-layout .category-link,
-    .blog-layout .tag-link {
-      display: inline-flex;
-      align-items: center;
-      min-height: 1.55rem;
-      padding: 0.12rem 0.38rem;
-      border: 1px solid rgba(255, 255, 255, 0.055);
-      border-radius: 3px;
-      background: rgba(255, 255, 255, 0.018);
-      font-size: 0.72rem;
-      line-height: 1.15;
-    }
-
-    .blog-layout .tag-cloud {
-      max-height: 7.4rem;
-      overflow-y: auto;
-      gap: 0.3rem;
-    }
-
-    .container > .pagination,
-    .container > .page-header .pagination {
-      align-items: stretch;
-      flex-direction: column;
-      gap: 0.6rem;
-      padding-top: 0.8rem;
-    }
-
-    .container > .pagination .pagination-summary,
-    .container > .page-header .pagination-summary {
-      font-size: 0.72rem;
-      text-align: center;
-    }
-
-    .container > .pagination .pagination-controls,
-    .container > .page-header .pagination-controls {
-      gap: 0.25rem;
-      justify-content: center;
-    }
-
-    .container > .pagination .pagination-link,
-    .container > .pagination .pagination-gap,
-    .container > .page-header .pagination-link,
-    .container > .page-header .pagination-gap {
-      min-width: 2rem;
-      min-height: 2rem;
-      font-size: 0.78rem;
-    }
-
-    .container > .pagination .pagination-step,
-    .container > .page-header .pagination-step {
-      min-width: 3.8rem;
-      padding: 0 0.45rem;
-    }
-  }
-</style>
+<script>
+  import '../../scripts/client/blog-journal';
+</script>
