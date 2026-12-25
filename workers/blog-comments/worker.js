@@ -74,9 +74,9 @@ function getExpectedHostnames(env) {
 function corsHeaders(request, env) {
   const requestOrigin = request.headers.get('Origin') || '';
   const headers = new Headers();
+  headers.set('Vary', 'Origin');
   if (getAllowedOrigins(env).includes(requestOrigin)) {
     headers.set('Access-Control-Allow-Origin', requestOrigin);
-    headers.set('Vary', 'Origin');
   }
   headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   headers.set('Access-Control-Allow-Headers', 'Content-Type');
@@ -163,16 +163,33 @@ function publicComment(row) {
   };
 }
 
-async function listComments(threadKey, env) {
+function parseCursor(value) {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([a-zA-Z0-9_-]{1,128})$/.exec(value);
+  if (!match || !Number.isFinite(Date.parse(match[1])) || new Date(match[1]).toISOString() !== match[1]) {
+    return null;
+  }
+  return [match[1], match[2]];
+}
+
+async function listComments(threadKey, before, env) {
+  // Seek on the (thread_key, created_at, id) index. The cursor still works if
+  // the boundary comment is deleted or a newer comment arrives between reads.
+  const boundary = before.length ? 'AND (created_at, id) < (?3, ?4)' : '';
   const result = await env.COMMENTS_DB.prepare(`
     SELECT id, display_name, body, locale, created_at
     FROM comments
     WHERE thread_key = ?1
-    ORDER BY created_at ASC, id ASC
+    ${boundary}
+    ORDER BY created_at DESC, id DESC
     LIMIT ?2
-  `).bind(threadKey, COMMENT_LIMIT).all();
+  `).bind(threadKey, COMMENT_LIMIT + 1, ...before).all();
 
-  return (result.results || []).map(publicComment);
+  const rows = result.results;
+  const comments = rows.slice(0, COMMENT_LIMIT).reverse().map(publicComment);
+  const nextCursor = rows.length > COMMENT_LIMIT
+    ? `${comments[0].createdAt}|${comments[0].id}`
+    : null;
+  return { comments, nextCursor };
 }
 
 function validateComment(payload) {
@@ -295,10 +312,14 @@ export function createBlogCommentsWorker({ fetchImpl = fetch } = {}) {
       try {
         if (request.method === 'GET') {
           const threadKey = normalizeText(url.searchParams.get('threadKey'));
-          if (!isValidThreadKey(threadKey) || !(await isAllowedThread(threadKey, env, fetchImpl))) {
+          const cursors = url.searchParams.getAll('before');
+          const before = cursors.length ? parseCursor(cursors[0]) : [];
+          if (!before || cursors.length > 1) {
+            response = jsonResponse({ ok: false, error: 'invalid_cursor' }, { status: 400 });
+          } else if (!isValidThreadKey(threadKey) || !(await isAllowedThread(threadKey, env, fetchImpl))) {
             response = jsonResponse({ ok: false, error: 'thread_not_allowed' }, { status: 400 });
           } else {
-            response = jsonResponse({ ok: true, comments: await listComments(threadKey, env) });
+            response = jsonResponse({ ok: true, ...await listComments(threadKey, before, env) });
           }
         } else {
           response = await createComment(request, env, fetchImpl);

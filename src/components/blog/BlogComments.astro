@@ -27,6 +27,8 @@ const copy = useTranslations(lang).comments;
   <p class="blog-comments__status" data-comments-status role="status" aria-live="polite">
     {copy.loading}
   </p>
+  <button type="button" class="blog-comments__more" data-comments-retry hidden>{copy.retry}</button>
+  <button type="button" class="blog-comments__more" data-comments-older hidden>{copy.older}</button>
   <ol class="blog-comments__list" data-comments-list aria-label={copy.title}></ol>
 
   <form class="blog-comments__form" data-comments-form>
@@ -103,6 +105,7 @@ const copy = useTranslations(lang).comments;
     empty: string;
     loadError: string;
     submitError: string;
+    unconfirmed: string;
     verificationRequired: string;
     rateLimited: string;
     success: string;
@@ -140,13 +143,15 @@ const copy = useTranslations(lang).comments;
         : '/api/comments';
       const copy = JSON.parse(root.dataset.copy || '{}') as CommentsCopy;
       const list = root.querySelector<HTMLOListElement>('[data-comments-list]');
+      const retry = root.querySelector<HTMLButtonElement>('[data-comments-retry]');
+      const older = root.querySelector<HTMLButtonElement>('[data-comments-older]');
       const status = root.querySelector<HTMLElement>('[data-comments-status]');
       const title = root.querySelector<HTMLElement>('[data-comments-title]');
       const form = root.querySelector<HTMLFormElement>('[data-comments-form]');
       const submit = root.querySelector<HTMLButtonElement>('[data-comments-submit]');
       const turnstileContainer = root.querySelector<HTMLElement>('[data-turnstile-container]');
       const turnstileToken = root.querySelector<HTMLInputElement>('[data-turnstile-token]');
-      if (!list || !status || !title || !form || !submit || !turnstileContainer || !turnstileToken) {
+      if (!list || !retry || !older || !status || !title || !form || !submit || !turnstileContainer || !turnstileToken) {
         return;
       }
 
@@ -163,13 +168,16 @@ const copy = useTranslations(lang).comments;
         status.hidden = !message;
       };
 
-      const renderComments = (comments: CommentRecord[]) => {
-        list.replaceChildren();
-        title.textContent = comments.length > 0
-          ? `${title.dataset.title} · ${comments.length}`
-          : title.dataset.title || copy.title;
+      let nextCursor: string | null = null;
+      const shown = new Set<string>();
+      const setBusy = (busy: boolean) => {
+        submit.disabled = retry.disabled = older.disabled = busy;
+      };
 
+      const insertComments = (comments: CommentRecord[], prepend: boolean) => {
+        const items = document.createDocumentFragment();
         comments.forEach((comment) => {
+          if (shown.has(comment.id)) return;
           const item = document.createElement('li');
           const article = document.createElement('article');
           const header = document.createElement('header');
@@ -188,35 +196,57 @@ const copy = useTranslations(lang).comments;
           header.append(name, time);
           article.append(header, body);
           item.append(article);
-          list.append(item);
+          shown.add(comment.id);
+          items.append(item);
         });
 
-        setStatus(comments.length === 0 ? copy.empty : '');
+        if (prepend) list.prepend(items);
+        else list.append(items);
+        title.textContent = shown.size
+          ? `${copy.title} · ${shown.size}${nextCursor ? '+' : ''}`
+          : copy.title;
       };
 
       const loadComments = async () => {
+        if (older.disabled || verificationPending) return;
+        retry.before(status);
+        setBusy(true);
         setStatus(copy.loading);
         try {
-          const response = await fetch(`${commentsEndpoint}?threadKey=${encodeURIComponent(threadKey)}`, {
+          const params = new URLSearchParams({ threadKey });
+          if (nextCursor) params.set('before', nextCursor);
+          const response = await fetch(`${commentsEndpoint}?${params}`, {
             headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout?.(15000),
           });
           const result = await response.json();
           if (!response.ok || !Array.isArray(result.comments)) throw new Error('comments unavailable');
-          renderComments(result.comments as CommentRecord[]);
+          nextCursor = result.nextCursor ?? null;
+          retry.hidden = true;
+          older.hidden = !nextCursor;
+          insertComments(result.comments, true);
+          setStatus(shown.size ? '' : copy.empty);
         } catch {
+          retry.hidden = Boolean(nextCursor);
           setStatus(copy.loadError, 'error');
+        } finally {
+          setBusy(false);
         }
       };
 
+      retry.addEventListener('click', loadComments);
+      older.addEventListener('click', loadComments);
+
       const publishComment = async () => {
         const data = new FormData(form);
-        submit.disabled = true;
+        setBusy(true);
         submit.textContent = copy.submitting;
         setStatus(copy.submitting);
 
         try {
           const response = await fetch(commentsEndpoint, {
             method: 'POST',
+            signal: AbortSignal.timeout?.(30000),
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({
               threadKey,
@@ -228,7 +258,7 @@ const copy = useTranslations(lang).comments;
             }),
           });
           const result = await response.json();
-          if (!response.ok) {
+          if (!response.ok || !result.ok) {
             if (result.error === 'rate_limited') throw new Error('rate_limited');
             if (String(result.error).startsWith('turnstile')) throw new Error('turnstile');
             throw new Error('submit_failed');
@@ -237,10 +267,17 @@ const copy = useTranslations(lang).comments;
           form.reset();
           turnstileToken.value = '';
           if (turnstileWidgetId) getTurnstile()?.reset(turnstileWidgetId);
-          await loadComments();
+          // The write already returned the saved row. Keep all loaded pages,
+          // even if the network goes offline immediately after the POST.
+          if (result.comment) {
+            insertComments([result.comment], false);
+            list.lastElementChild?.scrollIntoView({ block: 'nearest' });
+          }
           setStatus(copy.success, 'success');
         } catch (error) {
-          const message = error instanceof Error && error.message === 'rate_limited'
+          const message = error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError')
+            ? copy.unconfirmed
+            : error instanceof Error && error.message === 'rate_limited'
             ? copy.rateLimited
             : error instanceof Error && error.message === 'turnstile'
               ? copy.verificationRequired
@@ -249,7 +286,7 @@ const copy = useTranslations(lang).comments;
           turnstileToken.value = '';
           if (turnstileWidgetId) getTurnstile()?.reset(turnstileWidgetId);
         } finally {
-          submit.disabled = false;
+          setBusy(false);
           submit.textContent = copy.submit;
         }
       };
@@ -285,13 +322,14 @@ const copy = useTranslations(lang).comments;
 
       form.addEventListener('submit', (event) => {
         event.preventDefault();
+        if (submit.disabled || verificationPending) return;
+        form.before(status);
         if (!turnstileToken.value) {
           const api = getTurnstile();
           if (!api || !turnstileWidgetId) {
             setStatus(copy.verificationRequired, 'verification');
             return;
           }
-          if (verificationPending) return;
           verificationPending = true;
           setStatus(copy.submitting);
           api.execute(turnstileWidgetId);
@@ -341,6 +379,21 @@ const copy = useTranslations(lang).comments;
     color: #9bc7b4;
   }
 
+  .blog-comments__more {
+    background: none;
+    border: 0;
+    color: var(--color-accent-gold);
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0.5rem 0;
+    margin-bottom: 0.5rem;
+    cursor: pointer;
+  }
+
+  .blog-comments__more:hover {
+    text-decoration: underline;
+  }
+
   .blog-comments__list {
     display: grid;
     gap: 0.85rem;
@@ -349,14 +402,15 @@ const copy = useTranslations(lang).comments;
     list-style: none;
   }
 
-  .blog-comments__item article {
+  /* The list items are created after hydration, outside Astro's scoped markup. */
+  .blog-comments__list :global(.blog-comments__item article) {
     padding: 1rem 1.1rem;
     border: 1px solid rgba(201, 162, 39, 0.16);
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.025);
   }
 
-  .blog-comments__item header {
+  .blog-comments__list :global(.blog-comments__item header) {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -364,19 +418,20 @@ const copy = useTranslations(lang).comments;
     margin-bottom: 0.55rem;
   }
 
-  .blog-comments__item strong {
+  .blog-comments__list :global(.blog-comments__item strong) {
+    overflow-wrap: anywhere;
     color: var(--color-accent-gold);
     font-family: var(--font-blog-heading);
     font-size: 1rem;
   }
 
-  .blog-comments__item time {
+  .blog-comments__list :global(.blog-comments__item time) {
     color: var(--color-text-muted);
     font-family: var(--font-mono);
     font-size: 0.72rem;
   }
 
-  .blog-comments__item p {
+  .blog-comments__list :global(.blog-comments__item p) {
     margin: 0;
     color: var(--color-text-secondary);
     line-height: 1.7;
@@ -491,7 +546,7 @@ const copy = useTranslations(lang).comments;
       padding: 1rem;
     }
 
-    .blog-comments__item header,
+    .blog-comments__list :global(.blog-comments__item header),
     .blog-comments__actions {
       align-items: flex-start;
       flex-direction: column;

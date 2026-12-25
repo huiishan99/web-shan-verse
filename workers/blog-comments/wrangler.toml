@@ -1,4 +1,5 @@
 name = "shan-verse-blog-comments"
+account_id = "ad2e0a540679aca1064385e77ccb4e90"
 main = "./worker.js"
 compatibility_date = "2026-09-01"
 workers_dev = true
@@ -14,6 +15,13 @@ database_id = "6156fbec-6153-49f9-b100-f5ef806fd684"
 migrations_dir = "./migrations"
 
 [vars]
-ALLOWED_ORIGINS = "https://shan-verse.com,https://www.shan-verse.com,http://127.0.0.1:4321,http://localhost:4321"
+# Exact origins only. These previews use the same comment API as the live site.
+ALLOWED_ORIGINS = """
+https://shan-verse.com,https://www.shan-verse.com,
+http://127.0.0.1:4321,http://localhost:4321,
+http://127.0.0.1:4322,http://localhost:4322,
+http://127.0.0.1:4372,http://localhost:4372,
+http://127.0.0.1:4374,http://localhost:4374,
+http://127.0.0.1:4375,http://localhost:4375"""
 COMMENT_THREADS_URL = "https://shan-verse.com/comment-threads.json"
 TURNSTILE_EXPECTED_HOSTNAMES = "shan-verse.com,www.shan-verse.com,127.0.0.1,localhost"

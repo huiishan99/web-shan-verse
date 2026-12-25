@@ -37,6 +37,20 @@ uses that manifest to recognize current and future published posts, so adding a
 post no longer requires changing or redeploying the Worker. `ALLOWED_COMMENT_THREADS`
 remains available as an explicit fixed-list override for testing or emergencies.
 
+## Reading comments and previewing locally
+
+`GET /api/comments?threadKey=...` returns the latest 100 comments in chronological
+order. When `nextCursor` is not null, pass it unchanged as the URL-encoded
+`before` parameter for the same thread and prepend the resulting older page.
+The cursor uses the timestamp and ID so tied timestamps and deleted rows are safe.
+Publishing returns the saved comment directly. If the connection drops before the
+response arrives, check the thread before resending.
+
+Local website previews use the live API. Keep their exact loopback origins in
+`ALLOWED_ORIGINS` in `wrangler.toml`. A new port needs a Worker update, separate
+from the static site build. Test writes with local D1 or the browser fixtures,
+since a real submission from a preview is public.
+
 ## Deleting a comment
 
 Open the D1 database in Cloudflare, use **Explore Data** to find the comment ID,

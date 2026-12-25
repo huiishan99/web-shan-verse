@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createBlogCommentsWorker } from '../workers/blog-comments/worker.js';
 
@@ -174,6 +175,40 @@ test('writes reject unknown threads and disallowed origins', async () => {
 
   assert.equal(unknownThread.status, 400);
   assert.equal(disallowedOrigin.status, 403);
+  assert.equal(env.COMMENTS_DB.rows.length, 0);
+});
+
+test('the deployed allowlist covers preview reads, preflights and verified writes only on trusted origins', async () => {
+  const config = readFileSync(new URL('../workers/blog-comments/wrangler.toml', import.meta.url), 'utf8');
+  const origins = config.match(/^ALLOWED_ORIGINS\s*=\s*"""([\s\S]+?)"""/m)?.[1];
+  assert.ok(origins);
+  const worker = createWorker();
+  for (const origin of [
+    'https://shan-verse.com', 'https://www.shan-verse.com',
+    ...[4321, 4322, 4372, 4374, 4375].flatMap(port => [
+      `http://127.0.0.1:${port}`, `http://localhost:${port}`,
+    ]),
+  ]) {
+    const env = createEnv(new MemoryD1(), { ALLOWED_ORIGINS: origins });
+    for (const [method, status] of [['OPTIONS', 204], ['GET', 200], ['POST', 201]]) {
+      const response = await worker.fetch(createRequest(method, method === 'POST' ? validComment() : null, { origin }), env);
+      assert.equal(response.status, status, origin);
+      assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+      assert.equal(response.headers.get('Vary'), 'Origin');
+      if (method === 'OPTIONS') {
+        assert.match(response.headers.get('Access-Control-Allow-Methods'), /POST/);
+        assert.match(response.headers.get('Access-Control-Allow-Headers'), /Content-Type/i);
+      }
+    }
+  }
+  const env = createEnv(new MemoryD1(), { ALLOWED_ORIGINS: origins });
+  for (const origin of ['http://localhost:9999', 'http://localhost.example.com:4375', 'https://example.com', 'null']) {
+    const preflight = await worker.fetch(createRequest('OPTIONS', null, { origin }), env);
+    assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), null);
+    assert.equal(preflight.headers.get('Vary'), 'Origin');
+    const write = await worker.fetch(createRequest('POST', validComment(), { origin }), env);
+    assert.equal(write.status, 403);
+  }
   assert.equal(env.COMMENTS_DB.rows.length, 0);
 });
 
