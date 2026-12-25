@@ -1,35 +1,69 @@
 ---
-import type { Locale } from '../../i18n/config';
+import { travelPoints } from '../../data/travel';
+import { localizePath, localizeString, type Locale } from '../../i18n/config';
 import { useTranslations } from '../../i18n/ui';
+import { projectPlace } from '../../utils/home-atlas';
 
 interface Props {
   lang: Locale;
 }
 
-const { home } = useTranslations(Astro.props.lang);
+const { lang } = Astro.props;
+const { home } = useTranslations(lang);
+const stops = ['kota-kinabalu-sabah', 'xian-ifp', 'iwaki-work'];
+const anchors = stops.map((id) => {
+  const place = travelPoints.find((point) => point.id === id);
+  if (!place) throw new Error(`Missing homepage Atlas stop: ${id}`);
+  return {
+    ...projectPlace(place.lon, place.lat),
+    label: localizeString(place.name, lang),
+    left: id === 'xian-ifp',
+  };
+});
+const markers = travelPoints
+  .filter((place) => !stops.includes(place.id))
+  .map((place) => projectPlace(place.lon, place.lat));
+const [sabah, xian, iwaki] = anchors;
+const route = `M${sabah.x} ${sabah.y} Q${xian.x - 35} 240 ${xian.x} ${xian.y} Q${xian.x + 81} ${iwaki.y - 64} ${iwaki.x} ${iwaki.y}`;
 ---
 
 <div class="ascii-cover" data-hero-ascii>
   <div class="ascii-heading" data-ascii-heading>
     <slot name="heading" />
   </div>
-  <div class="ascii-artwork" data-ascii-artwork>
-    <div class="tilt-controls">
-      <span class="tilt-status" data-tilt-status role="status"></span>
-      <button
-        type="button"
-        class="tilt-toggle"
-        data-ascii-tilt
-        data-denied={home.tiltDenied}
-        data-unavailable={home.tiltUnavailable}
-        aria-pressed="false"
-        hidden
-      >{home.tiltView}</button>
-    </div>
-  </div>
   <div class="ascii-details">
     <slot name="details" />
   </div>
+  <!-- The Enter Atlas link in the details slot is the keyboard stop for this same destination. -->
+  <a class="mini-atlas" href={localizePath('/journey', lang)} aria-label={home.projectsButton} tabindex="-1">
+    <span class="atlas-coast" style="background-image: url('/images/home-atlas.svg')"></span>
+    <svg viewBox="0 0 520 420" width="520" height="420" aria-hidden="true">
+      <defs>
+        <radialGradient id="map-halo">
+          <stop stop-color="#fff1ba" stop-opacity=".95" />
+          <stop offset=".18" stop-color="#ffcf71" stop-opacity=".52" />
+          <stop offset=".55" stop-color="#cea34e" stop-opacity=".095" />
+          <stop offset="1" stop-color="#c39143" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <g fill="#f6cf81" stroke="#191622" stroke-width=".65">
+        {markers.map(({ x, y }) => <circle cx={x} cy={y} r="1.8" />)}
+      </g>
+      <path d={route} fill="none" stroke="#daa954" stroke-width="1.05" opacity=".67" />
+      <path class="atlas-trace" d={route} fill="none" stroke="#ffdfa0" stroke-width="1.35" pathLength="1" />
+      {anchors.map(({ x, y, label, left }) => (
+        <g class="atlas-point" transform={`translate(${x} ${y})`}>
+          <circle r="24" fill="url(#map-halo)" />
+          <path d="M0,-9Q1,-1 8,0Q1,1 0,9Q-1,1 -8,0Q-1,-1 0,-9" fill="#ffdf8d" />
+          <circle fill="#fff8e0" r="1.65" />
+          <path d="M6.38 5l9.9 9h8.36" transform={left ? 'scale(-1 1)' : undefined}
+            fill="none" stroke="#c7a164" stroke-width=".8" />
+          <text x={left ? -30.36 : 30.36} y="18.4" text-anchor={left ? 'end' : 'start'}
+            fill="#ffe6aa" stroke="#10111a" stroke-width="3.7" paint-order="stroke">{label}</text>
+        </g>
+      ))}
+    </svg>
+  </a>
   <canvas aria-hidden="true"></canvas>
 </div>
 
@@ -42,89 +76,16 @@ const { home } = useTranslations(Astro.props.lang);
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-columns: minmax(0, 0.91fr) minmax(0, 1.09fr);
-    grid-template-areas: "heading artwork" "details artwork";
-    gap: var(--space-md) var(--space-lg);
+    grid-template-columns: minmax(0, clamp(26rem, 46%, 32.5rem));
+    gap: var(--space-md);
     padding: clamp(1.15rem, 4.25vw, 3.4rem);
     background: radial-gradient(ellipse at 76% 42%, rgba(26, 30, 45, 0.58), rgba(9, 10, 16, 0.76) 77%);
   }
 
-  .ascii-heading {
-    grid-area: heading;
-    align-self: end;
-  }
-
-  .ascii-artwork {
-    position: relative;
-    grid-area: artwork;
-    align-self: center;
-    width: 100%;
-    max-width: 690px;
-    margin: 0 auto;
-    aspect-ratio: 1.34;
-  }
-
-  .tilt-controls {
-    position: absolute;
-    z-index: 1;
-    inset: auto 0 0;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 0.6rem;
-    color: var(--color-text-secondary);
-    font: 0.75rem/1.4 var(--font-mono);
-    pointer-events: none;
-  }
-
-  .tilt-status {
-    text-align: end;
-    text-wrap: pretty;
-  }
-
-  .tilt-toggle:not([hidden]) {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
-    padding: 0 0.4rem;
-    color: inherit;
-    font: inherit;
-    border: 0;
-    background: transparent;
-    pointer-events: auto;
-    cursor: pointer;
-  }
-
-  .tilt-toggle::before {
-    content: '';
-    width: 0.48rem;
-    height: 0.8rem;
-    border: 1px solid currentColor;
-    border-bottom-width: 2px;
-    border-radius: 2px;
-    transform: rotate(-16deg);
-  }
-
-  .tilt-toggle[aria-pressed="true"] {
-    color: var(--color-brass-light);
-    text-decoration: underline;
-    text-underline-offset: 0.22em;
-  }
-
-  .tilt-toggle[aria-busy="true"]::before {
-    border-style: dotted;
-    color: var(--color-brass-light);
-  }
-
-  .ascii-details {
-    grid-area: details;
-    align-self: start;
-  }
-
   .ascii-heading,
   .ascii-details {
+    position: relative;
+    z-index: 1;
     container-type: inline-size;
   }
 
@@ -137,25 +98,85 @@ const { home } = useTranslations(Astro.props.lang);
     pointer-events: none;
   }
 
-  [data-ascii-ready] :global([data-ascii-greeting]) {
-    opacity: 0;
+  .mini-atlas {
+    position: absolute;
+    inset: 0 0 0 50%;
+    z-index: 2;
+    color: inherit;
+    mask-image: radial-gradient(ellipse 50% 50%, #000 68%, #000b 80%, transparent 100%);
   }
 
-  @media (max-width: 600px) {
+  .mini-atlas svg {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    font: 500 13px var(--font-mono);
+    letter-spacing: 0.035em;
+  }
+
+  .atlas-coast {
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+    mask-image: radial-gradient(ellipse 50% 50% at 51% 50%, #000 42%, #000c 63%, transparent 99%);
+    opacity: 0.88;
+  }
+
+  .atlas-trace {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .atlas-coast {
+      transition: opacity 0.6s;
+    }
+
+    .ascii-cover:has(.mini-atlas:hover, :global([data-journey-preload]:is(:hover, :focus-visible))) .atlas-trace {
+      animation: draw-path 1.65s ease forwards;
+    }
+
+    .ascii-cover:has(.mini-atlas:hover, :global([data-journey-preload]:is(:hover, :focus-visible))) .atlas-coast {
+      opacity: 1;
+    }
+
+    @keyframes draw-path {
+      to { stroke-dashoffset: 0; }
+    }
+  }
+
+  @media (max-width: 980px) {
+    .ascii-cover {
+      grid-template-columns: minmax(0, 50%);
+    }
+
+    .mini-atlas svg {
+      font-size: 15px;
+    }
+  }
+
+  @media (max-width: 760px), (forced-colors: active) {
     .ascii-cover {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "heading" "artwork" "details";
-      gap: var(--space-md);
+    }
+
+    .mini-atlas {
+      display: none;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .ascii-cover {
+      padding-block: clamp(1.4rem, 6vw, 2.8rem);
     }
   }
 
   @media (forced-colors: active) {
     canvas {
       visibility: hidden;
-    }
-
-    [data-ascii-ready] :global([data-ascii-greeting]) {
-      opacity: 1;
     }
   }
 </style>

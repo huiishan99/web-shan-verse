@@ -1,30 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const phoneSize = { width: 390, height: 844 };
-test.use({ viewport: phoneSize, screen: phoneSize, isMobile: true, hasTouch: true });
-
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', (route) => route.abort());
   await page.route('**/api/site-stats*', (route) => route.fulfill({
     json: { views: 128, visitors: 64, online: 3 },
   }));
-  await page.goto('/');
-  await expect(page.locator('[data-hero-ascii]')).toHaveAttribute('data-ascii-ready', '');
-  await page.evaluate(() => document.fonts.ready);
 });
 
-// Sample the planet itself, independent of the site's animated star background.
-function planetPixels(page: Page) {
-  return page.locator('[data-ascii-artwork]').evaluate(async (art) => {
-    const canvas = art.parentElement!.querySelector('canvas')!;
-    const artBox = art.getBoundingClientRect();
-    const canvasBox = canvas.getBoundingClientRect();
-    const x = (artBox.left + artBox.width / 2 - canvasBox.left) * canvas.width / canvasBox.width;
-    const y = (artBox.top + artBox.height / 2 - canvasBox.top) * canvas.height / canvasBox.height;
-    const context = canvas.getContext('2d')!;
-    const pixels = context.getImageData(x - 32, y - 32, 64, 64);
-    const digest = await crypto.subtle.digest('SHA-256', pixels.data.buffer);
-    return Array.from(new Uint8Array(digest)).join(',');
+async function openHome(page: Page, path = '/') {
+  await page.goto(path);
+  await expect(page.locator('[data-hero-ascii]')).toHaveAttribute('data-ascii-ready', '');
+  await page.evaluate(() => document.fonts.ready);
+}
+
+// The cover's sparse glyphs live on their own canvas above the animated site background.
+function backdropInk(page: Page) {
+  return page.locator('[data-hero-ascii] canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let alpha = 0;
+    for (let i = 3; i < pixels.length; i += 4) alpha += pixels[i];
+    return alpha;
   });
 }
 
@@ -35,237 +30,138 @@ function wordmarkShine(page: Page) {
   });
 }
 
-test('a quick tap reveals the planet and the wordmark, then both return to rest', async ({ page }) => {
-  const resting = await planetPixels(page);
-  await page.locator('[data-ascii-artwork]').tap();
-  await expect.poll(() => planetPixels(page), { intervals: [16, 32, 50] }).not.toBe(resting);
-  await expect.poll(() => planetPixels(page)).toBe(resting);
+test.describe('touch cover', () => {
+  const phoneSize = { width: 390, height: 844 };
+  test.use({ viewport: phoneSize, screen: phoneSize, isMobile: true, hasTouch: true });
 
-  await page.locator('.wordmark-word').first().tap();
-  await expect.poll(() => wordmarkShine(page), { intervals: [16, 32, 50] }).toBeGreaterThan(0);
-  await expect.poll(() => wordmarkShine(page)).toBe(0);
-});
-
-test('a native swipe over the planet scrolls the page', async ({ page }) => {
-  const art = await page.locator('[data-ascii-artwork]').boundingBox();
-  const x = art!.x + art!.width / 2;
-  const y = art!.y + art!.height / 2;
-  const startScroll = await page.evaluate(() => scrollY);
-  const session = await page.context().newCDPSession(page);
-  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  for (const rise of [20, 55, 100, 150]) {
-    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - rise }] });
-  }
-  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await session.detach();
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(startScroll + 30);
-});
-
-test('a hero link opens in one tap', async ({ page }) => {
-  await page.locator('.hero-actions').getByRole('link', { name: 'About Me' }).tap();
-  await expect(page).toHaveURL(/\/about\/?$/);
-});
-
-test('reduced motion keeps the ASCII cover still on touch', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('[data-ascii-tilt]')).toBeHidden();
-  const resting = await planetPixels(page);
-  await page.locator('[data-ascii-artwork]').tap();
-  await page.locator('.wordmark-word').first().tap();
-  for (let frame = 0; frame < 5; frame++) {
-    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-    expect(await planetPixels(page)).toBe(resting);
-    expect(await wordmarkShine(page)).toBe(0);
-  }
-});
-
-test('phone tilt calibrates at the current angle and recenters when switched off', async ({ page, context }) => {
-  await context.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
-  const sensor = await context.newCDPSession(page);
-  const orient = (beta: number, gamma: number) => sensor.send('DeviceOrientation.setDeviceOrientationOverride', {
-    alpha: 0, beta, gamma,
-  });
-  const toggle = page.locator('[data-ascii-tilt]');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  const resting = await planetPixels(page);
-  const expectAtRest = async () => {
-    // Allow sensor delivery and easing to start before testing the neutral pose.
-    for (let sample = 0; sample < 4; sample++) {
-      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-      expect(await planetPixels(page)).toBe(resting);
-    }
-  };
-  try {
-    await orient(35, -12);
-    await expectAtRest();
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await expectAtRest();
-    await orient(50, 8);
-    await expect.poll(() => planetPixels(page)).not.toBe(resting);
-
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await expect.poll(() => planetPixels(page)).toBe(resting);
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await expectAtRest();
-    await orient(25, -10);
-    await expect.poll(() => planetPixels(page)).not.toBe(resting);
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(toggle).toBeHidden();
-    await expect.poll(() => planetPixels(page)).toBe(resting);
-    await orient(60, 20);
-    await expectAtRest();
-  } finally {
-    await sensor.detach();
-  }
-});
-
-test('a gentle tilt visibly shifts the planet and a wrist roll turns the rings', async ({ page, context }) => {
-  expect(await page.evaluate(() => screen.orientation.angle)).toBe(0);
-  await context.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
-  const sensor = await context.newCDPSession(page);
-  const orient = (alpha: number, beta: number, gamma: number) =>
-    sensor.send('DeviceOrientation.setDeviceOrientationOverride', { alpha, beta, gamma });
-  const toggle = page.locator('[data-ascii-tilt]');
-  const silhouette = () => page.locator('[data-ascii-artwork]').evaluate((art) => {
-    const canvas = art.parentElement!.querySelector('canvas')!;
-    const bounds = canvas.getBoundingClientRect();
-    const box = art.getBoundingClientRect();
-    const scale = canvas.width / bounds.width;
-    const image = canvas.getContext('2d')!.getImageData(
-      (box.x - bounds.x) * scale, (box.y - bounds.y) * scale, box.width * scale, box.height * scale,
-    );
-    // Bright ASCII ink gives the planet's center of mass and its long axis, excluding the faint backdrop.
-    let mass = 0;
-    let sumX = 0, sumY = 0;
-    let sumXX = 0, sumXY = 0, sumYY = 0;
-    for (let y = 0; y < image.height; y++) {
-      for (let x = 0; x < image.width; x++) {
-        const alpha = image.data[(y * image.width + x) * 4 + 3];
-        if (alpha < 64) continue;
-        mass += alpha;
-        sumX += alpha * x;
-        sumY += alpha * y;
-        sumXX += alpha * x * x;
-        sumXY += alpha * x * y;
-        sumYY += alpha * y * y;
-      }
-    }
-    const centerX = sumX / mass;
-    const centerY = sumY / mass;
-    const varianceX = sumXX / mass - centerX ** 2;
-    const varianceY = sumYY / mass - centerY ** 2;
-    const covariance = sumXY / mass - centerX * centerY;
-    return { x: centerX / scale, degrees: Math.atan2(2 * covariance, varianceX - varianceY) * 90 / Math.PI };
-  });
-  try {
-    // With the phone held flat at calibration, gamma and alpha isolate tilt and in-plane roll.
-    await orient(0, 0, 0);
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    const rest = await silhouette();
-    await orient(0, 0, 8);
-    let previousX = rest.x;
-    await expect.poll(async () => {
-      const { x } = await silhouette();
-      const settledTravel = x === previousX ? x - rest.x : 0;
-      previousX = x;
-      return settledTravel;
-    }).toBeGreaterThan(10);
-    expect(previousX - rest.x).toBeLessThan(30);
-    await orient(0, 0, 0);
-    await expect.poll(() => silhouette()).toEqual(rest);
-    await orient(8, 0, 0);
-    await expect.poll(async () => Math.abs((await silhouette()).degrees - rest.degrees)).toBeGreaterThan(3);
-  } finally {
-    await sensor.detach();
-  }
-});
-
-test('a tilted planet stops painting offscreen and recalibrates on return', async ({ page, context }) => {
-  await context.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
-  const sensor = await context.newCDPSession(page);
-  const orient = (gamma: number) => sensor.send('DeviceOrientation.setDeviceOrientationOverride', {
-    alpha: 0, beta: 40, gamma,
-  });
-  const toggle = page.locator('[data-ascii-tilt]');
-  const resting = await planetPixels(page);
-  try {
-    await orient(0);
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => planetPixels(page)).toBe(resting);
-    await orient(28);
-    await expect.poll(() => planetPixels(page)).not.toBe(resting);
-
-    const paints = await page.locator('[data-ascii-artwork]').evaluate(async (art) => {
-      await new Promise<void>((resolve) => {
-        const observer = new IntersectionObserver(([entry]) => {
-          if (entry.isIntersecting) return;
-          observer.disconnect();
-          resolve();
-        });
-        observer.observe(art);
-        window.scrollBy({ top: art.getBoundingClientRect().bottom + innerHeight, behavior: 'instant' });
-      });
-      const ctx = art.parentElement!.querySelector('canvas')!.getContext('2d')!;
-      const clear = ctx.clearRect;
-      let count = 0;
-      ctx.clearRect = (...args) => { count++; clear.apply(ctx, args); };
-      try {
-        for (let i = 0; i < 16; i++) {
-          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        }
-        return count;
-      } finally {
-        ctx.clearRect = clear;
-      }
-    });
-    expect(paints).toBeLessThanOrEqual(1); // Allow a single neutral paint on suspension.
-    await orient(-25);
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await expect(toggle).toBeInViewport();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => planetPixels(page)).toBe(resting);
-    await orient(-5);
-    await expect.poll(() => planetPixels(page)).not.toBe(resting);
-  } finally {
-    await sensor.detach();
-  }
-});
-
-for (const permission of ['denied', 'granted'] as const) {
-  const scenario = permission === 'denied' ? 'denied permission' : 'a silent sensor';
-  test(`${scenario} leaves touch exploration available`, async ({ page }) => {
-    await page.addInitScript((result) => {
-      window.addEventListener('deviceorientation', (event) => event.stopImmediatePropagation(), true);
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
       Object.defineProperty(DeviceOrientationEvent, 'requestPermission', {
         value: async () => {
-          document.documentElement.dataset.testPermissionGesture = String(navigator.userActivation.isActive);
-          return result;
+          document.documentElement.dataset.sensorRequested = 'true';
+          return 'denied';
         },
       });
-    }, permission);
-    await page.reload();
-    const toggle = page.locator('[data-ascii-tilt]');
-    await expect(toggle).toBeVisible();
-    const gesture = () => page.locator('html').getAttribute('data-test-permission-gesture');
-    expect(await gesture()).toBeNull();
-    await toggle.tap();
-    expect(await gesture()).toBe('true');
-    if (permission === 'granted') {
-      await expect(toggle).toHaveAttribute('aria-busy', 'true');
-      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    });
+    await openHome(page);
+  });
+
+  test('a quick tap brightens the backdrop and the wordmark, then both return to rest without sensors', async ({ page }) => {
+    const resting = await backdropInk(page);
+    expect(resting).toBeGreaterThan(0);
+    await expect(page.locator('[data-ascii-tilt]')).toHaveCount(0);
+    await page.locator('[data-hero-ascii]').tap();
+    await expect.poll(() => backdropInk(page), { intervals: [16, 32, 50] }).toBeGreaterThan(resting);
+    await expect.poll(() => backdropInk(page)).toBe(resting);
+
+    await page.locator('.wordmark-word').first().tap();
+    await expect.poll(() => wordmarkShine(page), { intervals: [16, 32, 50] }).toBeGreaterThan(0);
+    await expect.poll(() => wordmarkShine(page)).toBe(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-sensor-requested', 'true');
+  });
+
+  test('a native swipe scrolls the page and cancels touch illumination', async ({ page }) => {
+    const cover = await page.locator('[data-hero-ascii]').boundingBox();
+    const x = cover!.x + cover!.width / 2;
+    const y = cover!.y + cover!.height / 2;
+    const resting = await backdropInk(page);
+    const startScroll = await page.evaluate(() => scrollY);
+    const session = await page.context().newCDPSession(page);
+    try {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await expect.poll(() => backdropInk(page)).toBeGreaterThan(resting);
+      for (const rise of [20, 55, 100, 150]) {
+        await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - rise }] });
+      }
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(startScroll + 30);
+      await expect.poll(() => backdropInk(page)).toBe(resting);
+    } finally {
+      await session.detach();
     }
-    await expect(page.locator('[data-tilt-status]')).toHaveText(/\S/, { timeout: 10_000 });
-    await expect(toggle).not.toHaveAttribute('aria-busy', 'true');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    const resting = await planetPixels(page);
-    await page.locator('[data-ascii-artwork]').tap();
-    await expect.poll(() => planetPixels(page), { intervals: [16, 32, 50] }).not.toBe(resting);
-    await expect.poll(() => planetPixels(page)).toBe(resting);
+  });
+
+  for (const [name, route] of [['About Me', '/about/'], ['Enter Atlas', '/journey/']]) {
+    test(`${name} opens in one tap without the desktop map`, async ({ page }) => {
+      await expect(page.locator('.mini-atlas')).toBeHidden();
+      const link = page.locator('.hero-actions').getByRole('link', { name });
+      await expect(link).toBeInViewport();
+      await link.tap();
+      await expect(page).toHaveURL(route);
+    });
+  }
+
+  test('reduced motion keeps the ASCII cover still on touch', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const resting = await backdropInk(page);
+    await page.locator('[data-hero-ascii]').tap();
+    await page.locator('.wordmark-word').first().tap();
+    for (let frame = 0; frame < 5; frame++) {
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      expect(await backdropInk(page)).toBe(resting);
+      expect(await wordmarkShine(page)).toBe(0);
+    }
+  });
+});
+
+for (const [path, label, cities] of [
+  ['/', 'Enter Atlas', ['Kota Kinabalu', "Xi'an", 'Iwaki']],
+  ['/zh/', '进入星图', ['亚庇', '西安', '磐城']],
+  ['/ja/', '星図へ', ['コタキナバル', '西安', 'いわき']],
+] as const) {
+  test(`${path} shows a localized map linking to the same Atlas as the text action`, async ({ page }) => {
+    const terrain = page.waitForResponse('**/images/home-atlas.svg');
+    await openHome(page, path);
+    const response = await terrain;
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain('image/svg+xml');
+    expect(await response.text()).toContain('stroke-linecap="round"');
+    const map = page.locator('.mini-atlas');
+    await expect(map).toBeVisible();
+    await expect(map).toHaveAccessibleName(label);
+    await expect(map.locator('.atlas-point text')).toHaveText([...cities]);
+    await expect(page.locator('.hero-actions').getByRole('link', { name: label })).toHaveAttribute('href', path + 'journey/');
+    await map.click();
+    await expect(page).toHaveURL(path + 'journey/');
   });
 }
+
+test('the intro and links stay below the wordmark beside the map and when it collapses', async ({ page }) => {
+  await openHome(page);
+  const map = page.locator('.mini-atlas');
+  for (const width of [1280, 761, 760, 390, 980]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (width > 760) await expect(map).toBeVisible();
+    else await expect(map).toBeHidden();
+    const [title, intro, actions] = await Promise.all(['.hero-wordmark', '.hero-intro', '.hero-actions']
+      .map((selector) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON())));
+    expect(intro.top).toBeGreaterThanOrEqual(title.bottom);
+    expect(actions.top).toBeGreaterThanOrEqual(intro.bottom);
+    expect(intro.left).toBeCloseTo(title.left);
+    expect(actions.left).toBeCloseTo(title.left);
+    if (width > 760) {
+      const left = await map.evaluate((el) => el.getBoundingClientRect().left);
+      expect(Math.max(title.right, intro.right, actions.right)).toBeLessThanOrEqual(left);
+    }
+  }
+});
+
+test('the route draws on hover and keyboard focus and stays still with reduced motion', async ({ page }) => {
+  await openHome(page);
+  const map = page.locator('.mini-atlas');
+  const trace = map.locator('.atlas-trace');
+  const offset = () => trace.evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset));
+  expect(await offset()).toBe(1);
+  await map.hover();
+  await expect.poll(offset).toBe(0);
+  await page.mouse.move(0, 0);
+  await expect.poll(offset).toBe(1);
+  await page.locator('.hero-actions').getByRole('link', { name: 'About Me' }).press('Tab');
+  await expect(page.locator('.hero-actions').getByRole('link', { name: 'Enter Atlas' })).toBeFocused();
+  await expect.poll(offset).toBe(0);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await map.hover();
+  await expect(trace).toHaveCSS('animation-name', 'none');
+  expect(await offset()).toBe(1);
+});
