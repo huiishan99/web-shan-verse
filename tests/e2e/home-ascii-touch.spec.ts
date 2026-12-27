@@ -129,7 +129,7 @@ for (const [path, label, cities] of [
 test('the intro and links stay below the wordmark beside the map and when it collapses', async ({ page }) => {
   await openHome(page);
   const map = page.locator('.mini-atlas');
-  for (const width of [1280, 761, 760, 390, 980]) {
+  for (const width of [1280, 1095, 761, 760, 390, 980]) {
     await page.setViewportSize({ width, height: 844 });
     if (width > 760) await expect(map).toBeVisible();
     else await expect(map).toBeHidden();
@@ -139,6 +139,10 @@ test('the intro and links stay below the wordmark beside the map and when it col
     expect(actions.top).toBeGreaterThanOrEqual(intro.bottom);
     expect(intro.left).toBeCloseTo(title.left);
     expect(actions.left).toBeCloseTo(title.left);
+    for (const selector of ['.hero-greeting', '.status-title', '.activity-header h2']) {
+      const left = await page.locator(selector).evaluate((el) => el.getBoundingClientRect().left);
+      expect(left, `${selector} at ${width}px`).toBeCloseTo(title.left);
+    }
     if (width > 760) {
       const left = await map.evaluate((el) => el.getBoundingClientRect().left);
       expect(Math.max(title.right, intro.right, actions.right)).toBeLessThanOrEqual(left);

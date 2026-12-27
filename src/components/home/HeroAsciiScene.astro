@@ -73,12 +73,15 @@ const route = `M${sabah.x} ${sabah.y} Q${xian.x - 35} 240 ${xian.x} ${xian.y} Q$
 
 <style>
   .ascii-cover {
+    --cover-inset: clamp(1.15rem, 4.25vw, 3.4rem);
     position: relative;
     isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, clamp(26rem, 46%, 32.5rem));
     gap: var(--space-md);
-    padding: clamp(1.15rem, 4.25vw, 3.4rem);
+    padding-block: var(--cover-inset);
+    /* Keep the text column's measure while aligning it with the sections below. */
+    padding-inline-end: calc(2 * var(--cover-inset));
     background: radial-gradient(ellipse at 76% 42%, rgba(26, 30, 45, 0.58), rgba(9, 10, 16, 0.76) 77%);
   }
 
@@ -161,6 +164,7 @@ const route = `M${sabah.x} ${sabah.y} Q${xian.x - 35} 240 ${xian.x} ${xian.y} Q$
   @media (max-width: 760px), (forced-colors: active) {
     .ascii-cover {
       grid-template-columns: minmax(0, 1fr);
+      padding-inline-end: 0;
     }
 
     .mini-atlas {
